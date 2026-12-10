@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no,address=no">
+  <title>水彩虚拟花束定制</title>
+  <style>
+    body{margin:0;background:#fff8fb;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+    .boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#7d4661;background:linear-gradient(180deg,#fff9fc,#ffeaf3)}
+    .boot-bloom{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 42% 38%,#fff 0 12%,#ffc3d8 13% 45%,#e8789f 46% 70%,transparent 71%);box-shadow:-42px 46px 0 -22px #9fbca3,42px 46px 0 -22px #9fbca3}
+    .boot-title{margin-top:28px;font-size:20px;font-weight:700}
+    .boot-text{margin-top:8px;font-size:14px;opacity:.7}
+    #app:not(:empty)+.boot{display:none}
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div class="boot" aria-live="polite">
+    <div class="boot-bloom"></div>
+    <div class="boot-title">水彩花束正在铺纸</div>
+    <div class="boot-text">稍等一下，就可以开始挑花</div>
+  </div>
+</body>
+</html>
