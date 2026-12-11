@@ -10,6 +10,7 @@ Taro 3.6 + React 18 + TypeScript，编译为 H5 后打成小红书小工具离�
 npm install
 npm run build:minitool   # 类型检查 + H5 构建 + 打包 release/watercolor-bouquet-minitool.zip
 node scripts/serve-dist.js  # 本地预览 dist（浏览器结果不能代替容器验收）
+npm run verify:ui           # 构建后：按钮 CSS 与 Canvas 海报回归检查
 ```
 
 ## 目录
@@ -33,6 +34,8 @@ src/services/bouquetStore.ts    createBouquet / getBouquetById / addFlowerToBouq
 ```
 
 ## 平台限制（依据 2026-12-10 小工具在线文档）
+
+最近更新：[保存按钮修复与第二轮视觉打磨](docs/refinement-2026-12-11.md)。
 
 - 页面不能联网：素材只能用包内文件或 data URI，不能用远程 HTTPS 图片；REST 数据源在小工具包内不可用。
 - `share({ type: 'card' })` 不接受标题、封面或路径，分享卡片不会带 `bouquetId`。

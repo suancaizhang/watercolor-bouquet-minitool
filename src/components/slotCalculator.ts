@@ -20,8 +20,16 @@ export function nextFreeSlot(flowers: Pick<FlowerEntry, 'slotIndex'>[]) {
   return BOUQUET_SLOTS.findIndex((_, index) => !used.has(index))
 }
 
-export function slotFor(index: number) {
+export function slotFor(index: number, count = 3) {
   const slot = BOUQUET_SLOTS[index] || BOUQUET_SLOTS[BOUQUET_SLOTS.length - 1]
   // All stems start inside the neck; rotation spreads the flower heads.
-  return { ...slot, x: slot.x * 0.12, y: 8, rotate: slot.rotate * 1.65 }
+  const density = Math.min(1, Math.max(0, (count - 3) / 9))
+  return {
+    ...slot,
+    x: slot.x * 0.1,
+    y: 5,
+    rotate: slot.rotate * (1.6 + density * .12),
+    scale: slot.scale * (1 - density * .14),
+    stemLength: slot.stemLength + density * (index < 5 ? 12 : 3)
+  }
 }

@@ -39,6 +39,7 @@ export default function Index() {
   const [newestFlowerId, setNewestFlowerId] = useState<string>()
   const [showWishes, setShowWishes] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [posterAction, setPosterAction] = useState<'share' | 'save'>()
   const [loading, setLoading] = useState(true)
   const [insets, setInsets] = useState<{ top: number; bottom: number }>()
 
@@ -139,18 +140,21 @@ export default function Index() {
   async function share() {
     if (!bouquet || busy) return
     setBusy(true)
+    setPosterAction('share')
     try {
       await shareBouquetImage(await renderBouquetPoster(bouquet))
     } catch (error) {
       toast(errorText(error))
     } finally {
       setBusy(false)
+      setPosterAction(undefined)
     }
   }
 
   async function savePoster() {
     if (!bouquet || busy) return
     setBusy(true)
+    setPosterAction('save')
     Taro.showLoading({ title: '正在生成海报' })
     try {
       await saveImageToAlbum(await renderBouquetPoster(bouquet))
@@ -161,6 +165,7 @@ export default function Index() {
       toast(errorText(error))
     } finally {
       setBusy(false)
+      setPosterAction(undefined)
     }
   }
 
@@ -200,7 +205,7 @@ export default function Index() {
 
       {isComingSoon ? (
         <View className='coming-soon'>
-          <Text className='coming-soon__icon'>{tab === 'cake' ? '🎂' : '🐾'}</Text>
+          <Text className='coming-soon__icon'>soon</Text>
           <Text className='coming-soon__title'>{tab === 'cake' ? '水彩蛋糕' : '水彩萌宠'} · Coming Soon</Text>
           <Text className='coming-soon__text'>这里正在慢慢上色，先送一束花吧。</Text>
           <Button className='secondary-button' onClick={() => setTab('flowers')}>回到花束</Button>
@@ -223,8 +228,10 @@ export default function Index() {
             <View className='view-panel'>
               <Text className='view-panel__title'>{buildShareTitle(bouquet)}</Text>
               <Text className='view-panel__hint'>{bouquet.flowers.length >= MAX_FLOWERS ? '12 朵花已经插满，点花朵可以看祝福' : `点花朵可以看祝福，还可以加入 ${MAX_FLOWERS - bouquet.flowers.length} 朵花`}</Text>
-              <Button className='primary-button' disabled={busy} onClick={share}>分享花束图片</Button>
-              <Button className={`secondary-button ${busy ? 'is-busy' : ''}`} disabled={busy} onClick={savePoster}>保存 3:4 笔记配图</Button>
+              <View className='view-panel__actions'>
+                <Button className='primary-button' disabled={busy || undefined} onClick={share}><Text className='action-label'>{posterAction === 'share' ? '正在准备分享…' : '分享花束图片'}</Text></Button>
+                <Button className='secondary-button' disabled={busy || undefined} onClick={savePoster}><Text className='action-label'>{posterAction === 'save' ? '正在生成配图…' : '保存 3:4 笔记配图'}</Text></Button>
+              </View>
               <Text className='view-panel__note'>花束保存在当前设备；分享的是图片。</Text>
               <View className='view-panel__links'>
                 <Text onClick={() => setShowWishes(value => !value)}>{showWishes ? '收起祝福' : `祝福列表 (${bouquet.flowers.length})`}</Text>

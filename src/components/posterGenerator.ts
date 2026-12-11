@@ -2,6 +2,7 @@ import { flowerName, MOOD_OPTIONS, FLOWER_OPTIONS, GREEN_OPTIONS, VASE_OPTIONS, 
 import type { Bouquet } from '../types/bouquet'
 import { flowerSvg, greenSvg, svgDataUri, vaseSvg } from './watercolorSvg'
 import { slotFor } from './slotCalculator'
+import { paintedStemSvg, vaseGeometry, SCENE } from './bouquetGeometry'
 
 const WIDTH = 1080
 const HEIGHT = 1440
@@ -47,48 +48,53 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   background.addColorStop(1, mood.bottom)
   ctx.fillStyle = background
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
-  ;[[170, 270, 150], [880, 330, 170], [930, 870, 130], [140, 950, 110], [610, 1180, 90]].forEach(([x, y, r], index) => {
-    ctx.globalAlpha = 0.42
-    ctx.fillStyle = mood.glow[index % mood.glow.length]
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fill()
-  })
-  ctx.globalAlpha = 1
+  ctx.strokeStyle = bouquet.moodId === 'night' ? '#697397' : '#ddc8c9'
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(40, 40, WIDTH - 80, HEIGHT - 80)
 
   const vaseOption = VASE_OPTIONS.find(item => item.id === bouquet.vaseId)
   const greenOption = GREEN_OPTIONS.find(item => item.id === bouquet.greenId)
-  const [vase, green, flowers] = await Promise.all([
+  const [vase, green, flowers, stems] = await Promise.all([
     loadImage(resolveAsset(vaseOption?.imageUrl, vaseSvg(bouquet.vaseId))),
     bouquet.greenId === 'none' ? Promise.resolve(null) : loadImage(resolveAsset(greenOption?.imageUrl, greenSvg(bouquet.greenId))),
-    Promise.all(bouquet.flowers.map(item => loadImage(resolveAsset(FLOWER_OPTIONS.find(option => option.id === item.flowerId)?.imageUrl, flowerSvg(item.flowerId)))))
+    Promise.all(bouquet.flowers.map(item => loadImage(resolveAsset(FLOWER_OPTIONS.find(option => option.id === item.flowerId)?.imageUrl, flowerSvg(item.flowerId))))),
+    Promise.all(bouquet.flowers.map(item => loadImage(svgDataUri(paintedStemSvg(slotFor(item.slotIndex, bouquet.flowers.length).stemLength * SCENE.unit, item.slotIndex)))))
   ])
 
   const mouthX = WIDTH / 2
-  const mouthY = 810
-  const sceneScale = 1.4
+  const mouthY = 840
+  const sceneScale = 1.25
   const unit = 5
   ctx.save()
   ctx.translate(mouthX, mouthY)
   ctx.scale(sceneScale, sceneScale)
-  if (green) ctx.drawImage(green, -250, -370, 500, 480)
+  const geometry = vaseGeometry(bouquet.vaseId)
+  const drawVase = () => ctx.drawImage(vase, geometry.left, geometry.top, geometry.width, geometry.height)
+  drawVase()
+  if (green) ctx.drawImage(green, -285, -455, 570, 520)
   bouquet.flowers.forEach((item, index) => {
-    const slot = slotFor(item.slotIndex)
+    const slot = slotFor(item.slotIndex, bouquet.flowers.length)
     const stemHeight = slot.stemLength * unit
     ctx.save()
     ctx.translate(slot.x * unit, slot.y * unit)
     ctx.rotate((slot.rotate * Math.PI) / 180)
     ctx.scale(slot.scale, slot.scale)
-    ctx.strokeStyle = '#819363'
-    ctx.lineWidth = 5
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.lineTo(0, -stemHeight)
-    ctx.stroke()
-    ctx.drawImage(flowers[index], -92, -stemHeight - 164, 184, 184)
+    ctx.drawImage(stems[index], -14, -stemHeight, 28, stemHeight)
+    ctx.drawImage(flowers[index], -92, -stemHeight - SCENE.head + SCENE.headOverlap, SCENE.head, SCENE.head)
     ctx.restore()
   })
-  ctx.drawImage(vase, -135, bouquet.vaseId === 'blueBowl' ? -160 : -40, 270, 320)
+  ctx.save()
+  ctx.beginPath()
+  geometry.front.forEach(([x, y], index) => {
+    const pointX = geometry.left + x * geometry.width
+    const pointY = geometry.top + y * geometry.height
+    if (index === 0) ctx.moveTo(pointX, pointY)
+    else ctx.lineTo(pointX, pointY)
+  })
+  ctx.closePath()
+  ctx.clip()
+  drawVase()
+  ctx.restore()
   ctx.restore()
 
   ctx.fillStyle = mood.ink
@@ -105,6 +111,10 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   ctx.globalAlpha = 0.72
   ctx.fillText(`${bouquet.flowers.length} 朵花 · ${Array.from(new Set(bouquet.flowers.map(item => flowerName(item.flowerId)))).slice(0, 4).join('、')}`, WIDTH / 2, 164)
   ctx.globalAlpha = 1
+  if (!bouquet.flowers.some(item => item.blessing)) {
+    ctx.font = '36px "PingFang SC", "Microsoft YaHei", sans-serif'
+    ctx.fillText('把日常的小小心意，装进一束花里。', WIDTH / 2, 1302)
+  }
 
   const wishes = bouquet.flowers.filter(item => item.blessing).slice(-3)
   if (wishes.length) {
