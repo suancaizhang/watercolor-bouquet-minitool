@@ -32,6 +32,7 @@ module.exports = {
       chain.devtool(false)
       chain.plugin('single-script').use(webpack.optimize.LimitChunkCountPlugin, [{ maxChunks: 1 }])
       chain.merge({
+        target: ['web', 'es2017'],
         node: { global: false },
         output: { environment: { arrowFunction: true, const: true, destructuring: true, forOf: true, dynamicImport: false, module: false, optionalChaining: false } }
       })

@@ -1,0 +1,24 @@
+{
+  "source": "C:/Users/home/Downloads/CaptureX_2026-12-11_105345_127.0.0.1.png",
+  "pixelWidth": 1320,
+  "pixelHeight": 7020,
+  "sha256": "10f5dcab4da46ae74751f28f3c3132a9086c737258c9806c3bd82cea1c49ee79",
+  "model": "PaddleOCR-VL-1.8",
+  "jobId": "124705424071331840",
+  "pollSeconds": 31,
+  "scope": "User-provided creator-mode screenshot; no live browser interaction",
+  "visibleOptionLabels": 25,
+  "labelsFoundAnywhereInOCR": 19,
+  "notFoundExactly": [
+    "细长高瓶",
+    "玻璃罐",
+    "黄莺",
+    "高山羊齿",
+    "栀子叶",
+    "迷迭香"
+  ],
+  "knownOCRMisread": {
+    "玻璃罐": "玻璃棒"
+  },
+  "importantCaveat": "Found anywhere can include a selected chip or descriptive hint; it does not prove the corresponding tile label was independently recognized."
+}

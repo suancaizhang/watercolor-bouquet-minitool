@@ -1,17 +1,27 @@
 import { flowerName, MOOD_OPTIONS, FLOWER_OPTIONS, GREEN_OPTIONS, VASE_OPTIONS, moodById } from '../config/bouquetAssets'
 import type { Bouquet } from '../types/bouquet'
 import { flowerSvg, greenSvg, svgDataUri, vaseSvg } from './watercolorSvg'
-import { slotFor } from './slotCalculator'
-import { paintedStemSvg, vaseGeometry, SCENE } from './bouquetGeometry'
+import { flowerGeometry, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
+import { submergedStemsSvg } from './glassStems'
+
+import { paintMoodDecorations } from './moodDecorations'
 
 const WIDTH = 1080
 const HEIGHT = 1440
 
 function loadImage(src: string) {
+  // Give SVG sprites enough pixels when Canvas decodes them before drawing at poster size.
+  if (src.startsWith('data:image/svg+xml;charset=utf-8,')) {
+    const source = decodeURIComponent(src.slice(src.indexOf(',') + 1))
+    const view = source.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)
+    if (view && !/<svg[^>]*\swidth=/.test(source)) src = svgDataUri(source.replace('<svg ', `<svg width="${Number(view[1]) * 3}" height="${Number(view[2]) * 3}" `))
+  }
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image()
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error('海报素材加载失败'))
+    const cleanup = () => { clearTimeout(timer); image.onload = null; image.onerror = null }
+    const timer = setTimeout(() => { cleanup(); reject(new Error('海报素材加载超时，请重试')) }, 10000)
+    image.onload = () => { cleanup(); resolve(image) }
+    image.onerror = () => { cleanup(); reject(new Error('海报素材加载失败')) }
     image.src = src
   })
 }
@@ -48,17 +58,20 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   background.addColorStop(1, mood.bottom)
   ctx.fillStyle = background
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
+  paintMoodDecorations(ctx, mood, WIDTH, HEIGHT)
   ctx.strokeStyle = bouquet.moodId === 'night' ? '#697397' : '#ddc8c9'
   ctx.lineWidth = 1.5
   ctx.strokeRect(40, 40, WIDTH - 80, HEIGHT - 80)
 
   const vaseOption = VASE_OPTIONS.find(item => item.id === bouquet.vaseId)
   const greenOption = GREEN_OPTIONS.find(item => item.id === bouquet.greenId)
-  const [vase, green, flowers, stems] = await Promise.all([
-    loadImage(resolveAsset(vaseOption?.imageUrl, vaseSvg(bouquet.vaseId))),
+  const submergedSvg = submergedStemsSvg(bouquet.vaseId, bouquet.flowers, bouquet.greenId)
+  const [vase, green, flowers, stems, submerged] = await Promise.all([
+    bouquet.vaseId === 'none' ? Promise.resolve(null) : loadImage(resolveAsset(vaseOption?.imageUrl, vaseSvg(bouquet.vaseId))),
     bouquet.greenId === 'none' ? Promise.resolve(null) : loadImage(resolveAsset(greenOption?.imageUrl, greenSvg(bouquet.greenId))),
     Promise.all(bouquet.flowers.map(item => loadImage(resolveAsset(FLOWER_OPTIONS.find(option => option.id === item.flowerId)?.imageUrl, flowerSvg(item.flowerId))))),
-    Promise.all(bouquet.flowers.map(item => loadImage(svgDataUri(paintedStemSvg(slotFor(item.slotIndex, bouquet.flowers.length).stemLength * SCENE.unit, item.slotIndex)))))
+    Promise.all(bouquet.flowers.map(item => loadImage(svgDataUri(paintedStemSvg(flowerGeometry(item.flowerId, item.slotIndex, bouquet.flowers.length).stemHeight, item.slotIndex))))),
+    submergedSvg ? loadImage(svgDataUri(submergedSvg)) : Promise.resolve(null)
   ])
 
   const mouthX = WIDTH / 2
@@ -69,20 +82,41 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   ctx.translate(mouthX, mouthY)
   ctx.scale(sceneScale, sceneScale)
   const geometry = vaseGeometry(bouquet.vaseId)
-  const drawVase = () => ctx.drawImage(vase, geometry.left, geometry.top, geometry.width, geometry.height)
+  if (vase) {
+    const shadow = geometry.shadow
+    ctx.save()
+    ctx.translate(shadow.x, shadow.y)
+    ctx.scale(shadow.width / 2, shadow.height / 2)
+    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    shade.addColorStop(0, 'rgba(91,68,61,.27)')
+    shade.addColorStop(.32, 'rgba(110,85,76,.16)')
+    shade.addColorStop(.55, 'rgba(125,100,89,.07)')
+    shade.addColorStop(.74, 'rgba(125,100,89,0)')
+    ctx.fillStyle = shade
+    ctx.fillRect(-1, -1, 2, 2)
+    ctx.restore()
+  }
+  const drawVase = () => { if (vase) ctx.drawImage(vase, geometry.left, geometry.top, geometry.width, geometry.height) }
   drawVase()
-  if (green) ctx.drawImage(green, -285, -455, 570, 520)
+  const greenLayout = greenGeometry(bouquet.greenId)
+  if (green) {
+    ctx.save()
+    ctx.rotate(greenLayout.rotate * Math.PI / 180)
+    ctx.drawImage(green, greenLayout.left, greenLayout.top, greenLayout.width, greenLayout.height)
+    ctx.restore()
+  }
   bouquet.flowers.forEach((item, index) => {
-    const slot = slotFor(item.slotIndex, bouquet.flowers.length)
-    const stemHeight = slot.stemLength * unit
+    const slot = flowerGeometry(item.flowerId, item.slotIndex, bouquet.flowers.length)
+    const stemHeight = slot.stemHeight
     ctx.save()
     ctx.translate(slot.x * unit, slot.y * unit)
     ctx.rotate((slot.rotate * Math.PI) / 180)
     ctx.scale(slot.scale, slot.scale)
-    ctx.drawImage(stems[index], -14, -stemHeight, 28, stemHeight)
-    ctx.drawImage(flowers[index], -92, -stemHeight - SCENE.head + SCENE.headOverlap, SCENE.head, SCENE.head)
+    ctx.drawImage(stems[index], -36, -stemHeight, 72, stemHeight)
+    ctx.drawImage(flowers[index], -slot.width / 2, -stemHeight - slot.height + slot.overlap, slot.width, slot.height)
     ctx.restore()
   })
+  if (submerged) ctx.drawImage(submerged, geometry.left, geometry.top, geometry.width, geometry.height)
   ctx.save()
   ctx.beginPath()
   geometry.front.forEach(([x, y], index) => {
@@ -109,7 +143,13 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   ctx.fillText(title, WIDTH / 2, 112)
   ctx.font = '32px "PingFang SC", "Microsoft YaHei", sans-serif'
   ctx.globalAlpha = 0.72
-  ctx.fillText(`${bouquet.flowers.length} 朵花 · ${Array.from(new Set(bouquet.flowers.map(item => flowerName(item.flowerId)))).slice(0, 4).join('、')}`, WIDTH / 2, 164)
+  const subtitle = `${bouquet.flowers.length} 枝花材 · ${Array.from(new Set(bouquet.flowers.map(item => flowerName(item.flowerId)))).slice(0, 4).join('、')}`
+  let subtitleSize = 32
+  while (ctx.measureText(subtitle).width > 940 && subtitleSize > 22) {
+    subtitleSize -= 2
+    ctx.font = `${subtitleSize}px "PingFang SC", "Microsoft YaHei", sans-serif`
+  }
+  ctx.fillText(subtitle, WIDTH / 2, 164)
   ctx.globalAlpha = 1
   if (!bouquet.flowers.some(item => item.blessing)) {
     ctx.font = '36px "PingFang SC", "Microsoft YaHei", sans-serif'

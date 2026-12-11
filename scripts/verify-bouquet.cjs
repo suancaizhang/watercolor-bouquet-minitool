@@ -69,6 +69,26 @@ async function main() {
   const css = fs.readFileSync(path.join(root, 'dist/css/app.css'), 'utf8')
   const taroCss = fs.readFileSync(path.join(root, 'node_modules/@tarojs/components/dist/collection/components/button/style/index.css'), 'utf8')
   const report = { buttons: [], posters: [] }
+  // Regression: late Taro button CSS previously stretched each selected chip to 100%.
+  const chipDom = new JSDOM('<div class="page"><button class="selected-flower">香槟玫瑰 ×</button><taro-button-core class="selected-flower">洋甘菊 ×</taro-button-core><taro-button-core class="asset-tile asset-tile--small"><span class="option-caption">细长高瓶</span></taro-button-core></div>')
+  for (const chip of chipDom.window.document.querySelectorAll('.selected-flower')) {
+    const style = cascade(chip, css + '\n' + taroCss)
+    assert.equal(style.width, 'auto', 'Selected flower must not inherit full-width Taro buttons')
+    assert.equal(style.flex, '0 0 auto')
+    assert.equal(style['min-height'].toLowerCase(), '44px')
+  }
+  const caption = cascade(chipDom.window.document.querySelector('.option-caption'), css + '\n' + taroCss)
+  assert.equal(caption['font-size'].toLowerCase(), '13px', 'Catalog labels retain a readable size on small screens')
+  chipDom.window.close()
+  const tabDom = new JSDOM('<div class="page"><button class="material-tab">花材</button><taro-button-core class="material-tab is-active">花瓶</taro-button-core></div>')
+  for (const tab of tabDom.window.document.querySelectorAll('.material-tab')) {
+    const style = cascade(tab, css + '\n' + taroCss)
+    assert.equal(style.display, 'flex')
+    assert.equal(style['align-items'], 'center', 'Material tab text must be vertically centered')
+    assert.equal(style['justify-content'], 'center')
+    assert.equal(style['box-sizing'], 'border-box')
+  }
+  tabDom.window.close()
   for (const kind of ['primary', 'secondary']) {
     for (const state of ['normal', 'disabled', 'pressed']) {
       const disabled = state === 'disabled'
@@ -92,7 +112,7 @@ async function main() {
     for (let i = 0; i < 12; i++) assert.ok(Math.abs(slotFor(i, 12).x * 5) < g.neckRadius - 3, `${vase.id}: stem ${i} outside neck`)
   }
   for (const [vaseId, moodId, count] of [
-    ['pinkRound', 'blush', 3], ['celadon', 'mint', 1], ['glassJar', 'cream', 6],
+    ['none', 'blush', 3], ['pinkRound', 'blush', 3], ['celadon', 'mint', 1], ['glassJar', 'cream', 6],
     ['blueBowl', 'night', 12], ['pinkRound', 'lavender', 12], ['pinkRound', 'coral', 3]
   ]) {
     const bouquet = { id: 'test123', version: 1, creatorName: count === 12 ? '愿每个平凡的日子都开满温柔的花朵' : '小满', vaseId, greenId: 'eucalyptus', moodId, createdAt: 0, updatedAt: 0,

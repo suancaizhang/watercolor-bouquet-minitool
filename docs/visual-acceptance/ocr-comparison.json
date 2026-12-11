@@ -1,0 +1,66 @@
+{
+  "model": "PaddleOCR-VL-1.8",
+  "jobId": "124700949397692416",
+  "pollSeconds": 207,
+  "pages": 7,
+  "catalogMatched": 38,
+  "catalogTotal": 38,
+  "missingLabels": [],
+  "posters": [
+    {
+      "page": 2,
+      "titleRecognized": true,
+      "footerRecognized": true,
+      "expectedSubtitle": "3 枝花材 · 香槟玫瑰、洋甘菊、小飞燕",
+      "ocrSubtitle": "3 枝花材 · 香槟玫瑰、洋甘菊、小飞燕",
+      "subtitleMatchesIgnoringWhitespace": true,
+      "subtitleMatchesAfterDocumentedOCRVariants": true
+    },
+    {
+      "page": 3,
+      "titleRecognized": true,
+      "footerRecognized": true,
+      "expectedSubtitle": "3 枝花材 · 粉康乃馨、白洋桔梗、狂欢泡泡",
+      "ocrSubtitle": "3 枝花材 · 粉康乃馨、白洋桔梗、狂欢泡泡",
+      "subtitleMatchesIgnoringWhitespace": true,
+      "subtitleMatchesAfterDocumentedOCRVariants": true
+    },
+    {
+      "page": 4,
+      "titleRecognized": true,
+      "footerRecognized": true,
+      "expectedSubtitle": "3 枝花材 · 蓝绣球、橙色芭比、满天星",
+      "ocrSubtitle": "3 枝花材 · 蓝绣球、橙色芭比、满天星",
+      "subtitleMatchesIgnoringWhitespace": true,
+      "subtitleMatchesAfterDocumentedOCRVariants": true
+    },
+    {
+      "page": 5,
+      "titleRecognized": true,
+      "footerRecognized": true,
+      "expectedSubtitle": "3 枝花材 · 紫罗兰、小飞燕、香槟洋桔梗",
+      "ocrSubtitle": "3 枝花材・紫罗兰、小飞燕、香槟洋桔梗",
+      "subtitleMatchesIgnoringWhitespace": false,
+      "subtitleMatchesAfterDocumentedOCRVariants": true
+    },
+    {
+      "page": 6,
+      "titleRecognized": true,
+      "footerRecognized": true,
+      "expectedSubtitle": "3 枝花材 · 红康乃馨、向日葵、香槟玫瑰",
+      "ocrSubtitle": "3 枝花材 · 紅康乃馨、向日葵、香槟玫瑰",
+      "subtitleMatchesIgnoringWhitespace": false,
+      "subtitleMatchesAfterDocumentedOCRVariants": true
+    },
+    {
+      "page": 7,
+      "titleRecognized": true,
+      "footerRecognized": true,
+      "expectedSubtitle": "12 枝花材 · 香槟玫瑰、粉玫瑰、粉康乃馨、红康乃馨",
+      "ocrSubtitle": "12 枝花材 · 香槟玫瑰、粉玫瑰、粉康乃馨、红康乃馨",
+      "subtitleMatchesIgnoringWhitespace": true,
+      "subtitleMatchesAfterDocumentedOCRVariants": true
+    }
+  ],
+  "notPageScreenshots": true
+}

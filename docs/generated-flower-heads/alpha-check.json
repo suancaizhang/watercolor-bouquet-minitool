@@ -1,0 +1,32 @@
+[
+  {
+    "id": "roseChampagne",
+    "transparent": 75650,
+    "visible": 71806,
+    "bytes": 165000
+  },
+  {
+    "id": "carnationPink",
+    "transparent": 70647,
+    "visible": 76809,
+    "bytes": 187426
+  },
+  {
+    "id": "rosePink",
+    "transparent": 67677,
+    "visible": 79779,
+    "bytes": 195725
+  },
+  {
+    "id": "carnationRed",
+    "transparent": 66816,
+    "visible": 80640,
+    "bytes": 215172
+  },
+  {
+    "id": "carnationChampagne",
+    "transparent": 70478,
+    "visible": 76978,
+    "bytes": 190333
+  }
+]

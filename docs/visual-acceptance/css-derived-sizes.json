@@ -1,0 +1,32 @@
+{
+  "kind": "Calculated from CSS, not browser measurement",
+  "measures": [
+    {
+      "viewport": 320,
+      "rootPx": 17.0666656,
+      "optionLabelPx": 8.95999944,
+      "hintPx": 9.81333272,
+      "flowerLabelPx": 10.23999936,
+      "filterMinHeightPx": 37.546664320000005,
+      "moodHeightPx": 38.3999976
+    },
+    {
+      "viewport": 375,
+      "rootPx": 19.99999875,
+      "optionLabelPx": 10.49999934375,
+      "hintPx": 11.499999281249998,
+      "flowerLabelPx": 11.99999925,
+      "filterMinHeightPx": 43.99999725,
+      "moodHeightPx": 44.9999971875
+    },
+    {
+      "viewport": 390,
+      "rootPx": 20.7999987,
+      "optionLabelPx": 10.9199993175,
+      "hintPx": 11.9599992525,
+      "flowerLabelPx": 12.47999922,
+      "filterMinHeightPx": 45.75999714,
+      "moodHeightPx": 46.799997075
+    }
+  ]
+}

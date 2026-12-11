@@ -1,4 +1,3 @@
-import Taro from '@tarojs/taro'
 import { MAX_CREATOR_FLOWERS, MAX_FLOWERS } from '../config/bouquetAssets'
 import { nextFreeSlot } from '../components/slotCalculator'
 import type { AddFlowerInput, Bouquet, CreateBouquetInput } from '../types/bouquet'
@@ -25,17 +24,12 @@ export function registerRestTransport(transport: RestTransport) {
 
 const keyFor = (id: string) => `watercolor-bouquet:${id}`
 const INDEX_KEY = 'watercolor-bouquet:index'
-const DEV_BROWSER_STORAGE = process.env.NODE_ENV !== 'production'
-
 async function writeLocal(key: string, value: unknown) {
-  if (isMiniToolRuntime() || !DEV_BROWSER_STORAGE) return setContainerStorage(key, value)
-  Taro.setStorageSync(key, value)
+  return setContainerStorage(key, value)
 }
 
 async function readLocal<T>(key: string): Promise<T | null> {
-  if (isMiniToolRuntime() || !DEV_BROWSER_STORAGE) return getContainerStorage<T>(key)
-  const value = Taro.getStorageSync(key)
-  return value ? value as T : null
+  return getContainerStorage<T>(key)
 }
 
 async function rest<T>(path: string, method: 'GET' | 'POST', data?: unknown): Promise<T> {
@@ -60,7 +54,7 @@ async function rememberId(id: string) {
 
 export async function createBouquet(input: CreateBouquetInput): Promise<Bouquet> {
   const creatorName = input.creatorName.trim()
-  if (!input.flowerIds.length || input.flowerIds.length > MAX_CREATOR_FLOWERS) throw new Error('请选择 1 到 3 朵花')
+  if (!input.flowerIds.length || input.flowerIds.length > MAX_CREATOR_FLOWERS) throw new Error('请选择 1 到 3 枝花材')
   await assertSafe(creatorName, 'nickname')
   if (STORE_CONFIG.dataSource === 'rest') return rest<Bouquet>('/bouquets', 'POST', { ...input, creatorName })
   const now = Date.now()
@@ -100,9 +94,9 @@ export async function addFlowerToBouquet(id: string, input: AddFlowerInput): Pro
   if (STORE_CONFIG.dataSource === 'rest') return rest<Bouquet>(`/bouquets/${encodeURIComponent(id)}/flowers`, 'POST', { ...input, contributorName, blessing })
   const bouquet = await getBouquetById(id)
   if (!bouquet) throw new Error('没有找到这束花')
-  if (bouquet.flowers.length >= MAX_FLOWERS) throw new Error('这束花已经满 12 朵啦')
+  if (bouquet.flowers.length >= MAX_FLOWERS) throw new Error('这束花已经满 12 枝啦')
   const slotIndex = nextFreeSlot(bouquet.flowers)
-  if (slotIndex < 0) throw new Error('这束花已经满 12 朵啦')
+  if (slotIndex < 0) throw new Error('这束花已经满 12 枝啦')
   const now = Date.now()
   const next: Bouquet = {
     ...bouquet,

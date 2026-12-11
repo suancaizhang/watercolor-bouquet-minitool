@@ -6,15 +6,9 @@ import CreatorControls from '../../components/CreatorControls'
 import { renderBouquetPoster } from '../../components/posterGenerator'
 import { MAX_CREATOR_FLOWERS, MAX_FLOWERS, flowerName } from '../../config/bouquetAssets'
 import { addFlowerToBouquet, createBouquet, getBouquetById, getLatestBouquet } from '../../services/bouquetStore'
-import { buildShareTitle, checkTextSafety, saveImageToAlbum, shareBouquetImage, readQueryValue, getLayoutInsets } from '../../services/xhsPlatform'
-import type { Bouquet, FlowerEntry, FlowerId, GreenId, MoodId, PageMode, StudioTab, VaseId } from '../../types/bouquet'
+import { buildShareTitle, postBouquetNote, checkTextSafety, saveImageToAlbum, shareBouquetImage, readQueryValue, getLayoutInsets } from '../../services/xhsPlatform'
+import type { Bouquet, FlowerEntry, FlowerId, GreenId, MoodId, PageMode, VaseId } from '../../types/bouquet'
 import './index.scss'
-
-const TABS: { id: StudioTab; label: string; icon: string }[] = [
-  { id: 'cake', label: 'Cake', icon: '🎂' },
-  { id: 'pets', label: 'Pets', icon: '🐱' },
-  { id: 'flowers', label: 'Flowers', icon: '💐' }
-]
 
 function toast(title: string) {
   Taro.showToast({ title, icon: 'none', duration: 2200 })
@@ -26,10 +20,9 @@ function errorText(error: unknown) {
 
 export default function Index() {
   const router = useRouter()
-  const [tab, setTab] = useState<StudioTab>('flowers')
   const [mode, setMode] = useState<PageMode>('creator')
   const [bouquet, setBouquet] = useState<Bouquet | null>(null)
-  const [selectedFlowers, setSelectedFlowers] = useState<FlowerId[]>(['daisy', 'peony', 'ranunculus'])
+  const [selectedFlowers, setSelectedFlowers] = useState<FlowerId[]>(['peony', 'daisy', 'ranunculus'])
   const [vaseId, setVaseId] = useState<VaseId>('pinkRound')
   const [greenId, setGreenId] = useState<GreenId>('eucalyptus')
   const [moodId, setMoodId] = useState<MoodId>('blush')
@@ -39,7 +32,7 @@ export default function Index() {
   const [newestFlowerId, setNewestFlowerId] = useState<string>()
   const [showWishes, setShowWishes] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [posterAction, setPosterAction] = useState<'share' | 'save'>()
+  const [posterAction, setPosterAction] = useState<'share' | 'save' | 'note'>()
   const [loading, setLoading] = useState(true)
   const [insets, setInsets] = useState<{ top: number; bottom: number }>()
 
@@ -96,7 +89,7 @@ export default function Index() {
       if (current.includes(id)) return current.filter(item => item !== id)
       if (maxSelectable === 1) return [id]
       if (current.length >= maxSelectable) {
-        toast('最多选择 3 朵花')
+        toast('最多选择 3 枝花材，可先移除已选花材')
         return current
       }
       return [...current, id]
@@ -105,7 +98,7 @@ export default function Index() {
 
   async function submit() {
     if (busy) return
-    if (!selectedFlowers.length) return toast(mode === 'creator' ? '先挑选至少 1 朵花吧' : '先挑选 1 朵你的花吧')
+    if (!selectedFlowers.length) return toast(mode === 'creator' ? '先挑选至少 1 枝花吧' : '先挑选 1 枝你的花吧')
     if (!name.trim()) return toast('请输入好友认识你的名字')
     const nameCheck = await checkTextSafety(name, 'nickname')
     if (!nameCheck.safe) return toast(nameCheck.reason || '名字未通过检测')
@@ -151,6 +144,21 @@ export default function Index() {
     }
   }
 
+  async function postNote() {
+    if (!bouquet || busy) return
+    setBusy(true)
+    setPosterAction('note')
+    try {
+      const poster = await renderBouquetPoster(bouquet)
+      await postBouquetNote(bouquet, poster)
+    } catch (error) {
+      toast(errorText(error))
+    } finally {
+      setBusy(false)
+      setPosterAction(undefined)
+    }
+  }
+
   async function savePoster() {
     if (!bouquet || busy) return
     setBusy(true)
@@ -181,14 +189,16 @@ export default function Index() {
   function startNew() {
     setBouquet(null)
     setMode('creator')
-    setSelectedFlowers(['daisy', 'peony', 'ranunculus'])
+    setSelectedFlowers(['peony', 'daisy', 'ranunculus'])
+    setVaseId('pinkRound')
+    setGreenId('eucalyptus')
+    setMoodId('blush')
     setName('')
     setBlessing('')
     setActiveFlowerId(undefined)
   }
 
   const stageMood = bouquet?.moodId || moodId
-  const isComingSoon = tab !== 'flowers'
 
   return (
     <View className='page' style={insets ? { paddingTop: `${insets.top + 20}px`, paddingBottom: `${insets.bottom + 24}px` } : undefined}>
@@ -199,19 +209,7 @@ export default function Index() {
         </View>
         <Text className='page__link' onClick={openLatest}>我的花束</Text>
       </View>
-      <View className='tabs'>
-        {TABS.map(item => <View key={item.id} className={`tabs__item ${tab === item.id ? 'is-active' : ''}`} onClick={() => setTab(item.id)}><Text>{item.label}</Text></View>)}
-      </View>
-
-      {isComingSoon ? (
-        <View className='coming-soon'>
-          <Text className='coming-soon__icon'>soon</Text>
-          <Text className='coming-soon__title'>{tab === 'cake' ? '水彩蛋糕' : '水彩萌宠'} · Coming Soon</Text>
-          <Text className='coming-soon__text'>这里正在慢慢上色，先送一束花吧。</Text>
-          <Button className='secondary-button' onClick={() => setTab('flowers')}>回到花束</Button>
-        </View>
-      ) : (
-        <View className='studio-layout'>
+        <View className={`studio-layout ${mode !== 'view' ? 'studio-layout--editing' : ''}`}>
           {mode !== 'creator' && bouquet && <Text className='invite'>{bouquet.creatorName} 的花束 · {bouquet.flowers.length}/{MAX_FLOWERS}</Text>}
           <BouquetStage
             flowers={stageFlowers}
@@ -227,12 +225,13 @@ export default function Index() {
           {loading ? <Text className='loading'>正在打开花束…</Text> : mode === 'view' && bouquet ? (
             <View className='view-panel'>
               <Text className='view-panel__title'>{buildShareTitle(bouquet)}</Text>
-              <Text className='view-panel__hint'>{bouquet.flowers.length >= MAX_FLOWERS ? '12 朵花已经插满，点花朵可以看祝福' : `点花朵可以看祝福，还可以加入 ${MAX_FLOWERS - bouquet.flowers.length} 朵花`}</Text>
+              <Text className='view-panel__hint'>{bouquet.flowers.length >= MAX_FLOWERS ? '12 枝花材已经插满，点花朵可以看祝福' : `点花朵可以看祝福，还可以加入 ${MAX_FLOWERS - bouquet.flowers.length} 枝花材`}</Text>
               <View className='view-panel__actions'>
-                <Button className='primary-button' disabled={busy || undefined} onClick={share}><Text className='action-label'>{posterAction === 'share' ? '正在准备分享…' : '分享花束图片'}</Text></Button>
+                <Button className='primary-button' disabled={busy || undefined} onClick={postNote}><Text className='action-label'>{posterAction === 'note' ? '正在准备笔记…' : '发小红书笔记'}</Text></Button>
+                <Button className='secondary-button' disabled={busy || undefined} onClick={share}><Text className='action-label'>{posterAction === 'share' ? '正在准备分享…' : '分享花束图片'}</Text></Button>
                 <Button className='secondary-button' disabled={busy || undefined} onClick={savePoster}><Text className='action-label'>{posterAction === 'save' ? '正在生成配图…' : '保存 3:4 笔记配图'}</Text></Button>
               </View>
-              <Text className='view-panel__note'>花束保存在当前设备；分享的是图片。</Text>
+              <Text className='view-panel__note'>发笔记将带入花束配图与文案，可在小红书编辑后确认发布。花束保存在当前设备。</Text>
               <View className='view-panel__links'>
                 <Text onClick={() => setShowWishes(value => !value)}>{showWishes ? '收起祝福' : `祝福列表 (${bouquet.flowers.length})`}</Text>
                 {bouquet.flowers.length < MAX_FLOWERS && <Text onClick={() => { setMode('contributor'); setSelectedFlowers([]) }}>继续添花</Text>}
@@ -252,8 +251,8 @@ export default function Index() {
               blessing={blessing}
               busy={busy}
               onToggleFlower={toggleFlower}
-              onVase={setVaseId}
-              onGreen={setGreenId}
+              onVase={id => setVaseId(current => current === id ? 'none' : id)}
+              onGreen={id => setGreenId(current => current === id ? 'none' : id)}
               onMood={setMoodId}
               onName={setName}
               onBlessing={setBlessing}
@@ -261,7 +260,6 @@ export default function Index() {
             />
           )}
         </View>
-      )}
     </View>
   )
 }

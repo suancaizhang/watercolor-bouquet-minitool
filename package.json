@@ -4,7 +4,11 @@
   "private": true,
   "description": "水彩虚拟花束定制 · 小红书小工具（Taro 3 + React + TypeScript，H5 离线包）",
   "scripts": {
+    "preview:h5": "node scripts/preview-h5.cjs",
     "verify:ui": "node scripts/verify-bouquet.cjs",
+    "verify:florist": "node scripts/verify-florist.cjs",
+    "verify:platform": "node scripts/verify-platform.cjs",
+    "audit:minitool": "node scripts/audit-minitool.cjs",
     "typecheck": "tsc --noEmit",
     "build:h5": "taro build --type h5",
     "dev:h5": "taro build --type h5 --watch",
@@ -13,7 +17,7 @@
   },
   "browserslist": [
     "chrome >= 61",
-    "ios >= 12"
+    "ios >= 18.4"
   ],
   "dependencies": {
     "@tarojs/components": "3.6.40",
@@ -31,12 +35,14 @@
   },
   "devDependencies": {
     "@babel/core": "7.26.0",
+    "@babel/plugin-transform-object-rest-spread": "7.25.9",
     "@babel/preset-react": "7.26.3",
     "@napi-rs/canvas": "0.1.80",
     "@tarojs/cli": "3.6.40",
     "@tarojs/webpack5-runner": "3.6.40",
     "@types/node": "20.17.10",
     "@types/react": "18.3.18",
+    "acorn": "8.14.0",
     "archiver": "7.0.1",
     "babel-preset-taro": "3.6.40",
     "jsdom": "21.1.2",

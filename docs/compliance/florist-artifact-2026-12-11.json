@@ -1,0 +1,10 @@
+{
+  "artifact": "release/watercolor-bouquet-minitool.zip",
+  "bytes": 866017,
+  "entries": 18,
+  "sha256": "ad793e0e94911a37b4152e9351ebab66187f7829a7018998387e84de6151a0ad",
+  "matchesDist": true,
+  "flowers": 22,
+  "vases": 8,
+  "greens": 8
+}

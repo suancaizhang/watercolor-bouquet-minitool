@@ -1,6 +1,7 @@
 const fs = require('fs')
 const path = require('path')
 const archiver = require('archiver')
+const { execFileSync } = require('child_process')
 
 const root = path.resolve(__dirname, '..')
 const dist = path.join(root, 'dist')
@@ -13,25 +14,25 @@ if (!fs.existsSync(path.join(dist, 'index.html'))) {
   process.exit(1)
 }
 
+// Validate before opening the output, so a failed audit preserves the last ZIP.
+execFileSync(process.execPath, [path.join(__dirname, 'audit-minitool.cjs')], { stdio: 'inherit' })
+const files = fs.readdirSync(dist, { recursive: true }).map(String).filter(file => fs.statSync(path.join(dist, file)).isFile() && !file.endsWith('.LICENSE.txt'))
+for (const file of files) {
+  if (!allowed.has(path.extname(file).toLowerCase())) throw new Error(`Unsupported file type in dist: ${file}`)
+}
 fs.mkdirSync(outDir, { recursive: true })
 const output = fs.createWriteStream(outFile)
 const archive = archiver('zip', { zlib: { level: 9 } })
 
-output.on('close', () => console.log(`${outFile} (${archive.pointer()} bytes)`))
+output.on('close', () => {
+  if (archive.pointer() > 10 * 1024 * 1024) {
+    fs.unlinkSync(outFile)
+    console.error('ZIP exceeds the 10 MiB limit; oversized output removed.')
+    process.exitCode = 1
+  } else console.log(`${outFile} (${archive.pointer()} bytes)`)
+})
 archive.on('error', error => { throw error })
 archive.pipe(output)
-archive.glob('**/*', {
-  cwd: dist,
-  nodir: true,
-  ignore: ['**/*.map', '**/*.LICENSE.txt', '**/.DS_Store']
-}, {})
-
-for (const file of fs.readdirSync(dist, { recursive: true })) {
-  const full = path.join(dist, String(file))
-  if (fs.statSync(full).isFile() && !String(file).endsWith('.LICENSE.txt') && !allowed.has(path.extname(full).toLowerCase())) {
-    console.error(`Unsupported file type in dist: ${file}`)
-    process.exit(1)
-  }
-}
+for (const file of files.sort()) archive.file(path.join(dist, file), { name: file.replace(/\\/g, '/') })
 
 archive.finalize()

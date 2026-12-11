@@ -1,17 +1,17 @@
 import type { FlowerEntry, FlowerSlot } from '../types/bouquet'
 
 export const BOUQUET_SLOTS: FlowerSlot[] = [
-  { x: 0, y: -10, rotate: 0, scale: 1.08, stemLength: 54 },
-  { x: -18, y: 1, rotate: -13, scale: 1, stemLength: 46 },
-  { x: 18, y: 1, rotate: 13, scale: 1, stemLength: 46 },
+  { x: 0, y: -10, rotate: 4, scale: 1.04, stemLength: 46 },
+  { x: -18, y: 1, rotate: -12, scale: .94, stemLength: 60 },
+  { x: 18, y: 1, rotate: 16, scale: 1.03, stemLength: 40 },
   { x: -31, y: 12, rotate: -25, scale: 0.88, stemLength: 39 },
-  { x: 31, y: 12, rotate: 25, scale: 0.88, stemLength: 39 },
+  { x: 31, y: 12, rotate: 22, scale: 0.9, stemLength: 44 },
   { x: -9, y: 5, rotate: -6, scale: 0.86, stemLength: 43 },
-  { x: 9, y: 5, rotate: 6, scale: 0.86, stemLength: 43 },
+  { x: 9, y: 5, rotate: 9, scale: 0.83, stemLength: 49 },
   { x: -39, y: 25, rotate: -34, scale: 0.76, stemLength: 31 },
-  { x: 39, y: 25, rotate: 34, scale: 0.76, stemLength: 31 },
+  { x: 39, y: 25, rotate: 30, scale: 0.79, stemLength: 35 },
   { x: -23, y: 20, rotate: -18, scale: 0.74, stemLength: 34 },
-  { x: 23, y: 20, rotate: 18, scale: 0.74, stemLength: 34 },
+  { x: 23, y: 20, rotate: 20, scale: 0.77, stemLength: 39 },
   { x: 0, y: 17, rotate: 0, scale: 0.72, stemLength: 36 }
 ]
 
@@ -28,7 +28,7 @@ export function slotFor(index: number, count = 3) {
     ...slot,
     x: slot.x * 0.1,
     y: 5,
-    rotate: slot.rotate * (1.6 + density * .12),
+    rotate: (count === 1 ? -3 : slot.rotate) * (1.25 + density * .12),
     scale: slot.scale * (1 - density * .14),
     stemLength: slot.stemLength + density * (index < 5 ? 12 : 3)
   }

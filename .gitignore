@@ -10,3 +10,7 @@ generated-images/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Local download and intermediate OCR container (source images/reports retained)
+.codex/*.skill
+docs/visual-acceptance/artifacts.pdf

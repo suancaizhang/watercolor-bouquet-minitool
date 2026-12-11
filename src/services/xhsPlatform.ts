@@ -9,9 +9,11 @@ interface XhsMiniTool {
   getLaunchOptions?: XhsMethod
   setStorage?: XhsMethod
   getStorage?: XhsMethod
+  postNote?: XhsMethod
   share?: XhsMethod
   writeTempFile?: XhsMethod
   saveImageToPhotosAlbum?: XhsMethod
+  saveMediaToPhotosAlbum?: XhsMethod
 }
 
 interface XhsLaunchOptions {
@@ -26,7 +28,7 @@ declare global {
   }
 }
 
-export const PLATFORM_VERSIONS = { storage: 9460, share: 9530 } as const
+export const PLATFORM_VERSIONS = { storage: 9460, share: 9530, saveImage: 9420, saveMedia: 9560 } as const
 
 /** Native rectangles use container coordinates, in logical pixels. */
 export async function getLayoutInsets() {
@@ -35,8 +37,11 @@ export async function getLayoutInsets() {
   try {
     const info = await getter()
     const safe = info.safeArea as { top?: number; bottom?: number } | undefined
-    const buttons = info.menuButtons as Record<string, { bottom?: number }> | undefined
-    const bottoms = Object.keys(buttons || {}).map(key => Number(buttons?.[key]?.bottom) || 0)
+    type Rect = { width?: number; height?: number; bottom?: number } | null | undefined
+    const buttons = (info.menuButtons || {}) as Record<string, Rect>
+    const visible = (rect: Rect) => !!rect && Number(rect.width) > 0 && Number(rect.height) > 0
+    const rects = visible(buttons.capsule) ? [buttons.capsule] : [buttons.back, buttons.me, buttons.share].filter(visible)
+    const bottoms = rects.map(rect => Number(rect?.bottom) || 0)
     return {
       top: Math.max(0, Number(safe?.top) || 0, ...bottoms),
       bottom: Math.max(0, (Number(info.windowHeight) || 0) - (Number(safe?.bottom) || Number(info.windowHeight) || 0))
@@ -177,23 +182,38 @@ export async function shareBouquetImage(imageResource: string) {
 }
 
 export async function saveImageToAlbum(dataUrl: string) {
-  const save = method('saveImageToPhotosAlbum')
-  if (!save) throw new PlatformError('请在小红书 App 中保存海报')
+  if (!/^data:image\/[a-z0-9.+-]+;base64,\S+$/i.test(dataUrl)) throw new PlatformError('海报图片格式不正确，请重新生成')
+  const version = await getClientVersion()
+  const saveMedia = version >= PLATFORM_VERSIONS.saveMedia ? method('saveMediaToPhotosAlbum') : undefined
+  const save = version >= PLATFORM_VERSIONS.saveImage ? method('saveImageToPhotosAlbum') : undefined
+  if (!saveMedia && !save) throw new PlatformError('请在支持相册保存的小红书 App 中保存海报')
   let filePath = dataUrl
   const writeTempFile = method('writeTempFile')
   if (writeTempFile) {
     try {
       const temp = await writeTempFile({ data: dataUrl })
-      if (typeof temp?.filePath === 'string') filePath = temp.filePath
+      if (typeof temp?.filePath === 'string' && /^xhsfile:\/\/\S+$/.test(temp.filePath)) filePath = temp.filePath
     } catch {
       filePath = dataUrl
     }
   }
   try {
-    await save({ filePath })
+    if (saveMedia) {
+      const result = await saveMedia({ items: [{ type: 'image', filePath }] })
+      const items = result?.results as (XhsResult & { index?: number })[] | undefined
+      const item = Array.isArray(items) ? items.find(entry => entry.index === 0) : undefined
+      // A resolved batch can still contain only failed items. Never report it as saved.
+      if (result?.errMsg !== 'saveMediaToPhotosAlbum:ok' || !item || item.errCode !== 0) {
+        throw item || result || { errMsg: 'Missing save result' }
+      }
+    } else if (save) {
+      const result = await save({ filePath })
+      if (result?.errMsg !== 'saveImageToPhotosAlbum:ok') throw result || { errMsg: 'Missing save result' }
+    }
   } catch (error) {
     const message = (error as XhsResult)?.errMsg || ''
-    throw new PlatformError(/auth|deny|permission|权限/i.test(message) ? '需要允许相册权限才能保存海报' : '保存失败，请稍后重试', (error as XhsResult)?.errCode)
+    const code = (error as XhsResult)?.errCode
+    throw new PlatformError(code === 20001 || /auth|deny|permission|权限/i.test(message) ? '需要允许相册权限才能保存海报' : '保存失败，请稍后重试', code)
   }
 }
 
@@ -203,5 +223,30 @@ export function buildShareTitle(bouquet: Bouquet) {
 
 export function buildPosterCaption(bouquet: Bouquet) {
   const kinds = Array.from(new Set(bouquet.flowers.map(item => flowerName(item.flowerId)))).join('、')
-  return `${bouquet.flowers.length} 朵花 · ${kinds}`
+  return `${bouquet.flowers.length} 枝花材 · ${kinds}`
+}
+
+/** Opens the native editor; never treats its result as moderation approval. */
+export async function postBouquetNote(bouquet: Bouquet, dataUrl: string) {
+  const postNote = method('postNote')
+  if (!postNote) throw new PlatformError('当前环境不支持发笔记，请在小红书 App 中打开')
+  if (!/^data:image\/[a-z0-9.+-]+;base64,\S+$/i.test(dataUrl)) throw new PlatformError('海报图片格式不正确，请重新生成')
+  let url = dataUrl
+  const write = method('writeTempFile')
+  if (write) {
+    try {
+      const temp = await write({ data: dataUrl })
+      if (typeof temp.filePath === 'string' && /^xhsfile:\/\/\S+$/.test(temp.filePath)) url = temp.filePath
+    } catch { /* The documented Data URI path remains available. */ }
+  }
+  const title = Array.from(`${bouquet.creatorName} 的一束心意`).slice(0, 20).join('')
+  const content = Array.from(`把日常的小小心意，装进一束花里。\n${buildPosterCaption(bouquet)}\n\n#水彩花束 #今日份浪漫`).slice(0, 1000).join('')
+  try {
+    const result = await postNote({ title, content, pageType: 'photo_publish', mediaInfo: { image_resources: [{ url }] } })
+    if (result?.errMsg && result.errMsg !== 'postNote:ok') throw result
+  } catch (error) {
+    const result = error as XhsResult
+    if (/cancel|取消/i.test(result?.errMsg || '')) throw new PlatformError('已取消发笔记，花束仍保留在这里', result?.errCode)
+    throw new PlatformError('暂时无法打开笔记发布页，请稍后重试', result?.errCode)
+  }
 }

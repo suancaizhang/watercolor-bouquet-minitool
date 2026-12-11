@@ -1,0 +1,72 @@
+[
+  {
+    "page": 1,
+    "source": "docs/previews/florist-catalog.png",
+    "sha256": "31cb349a1213df2e96c3ee4efa5ccece0d7f5e709488c0f227dbc1d5cdff477f",
+    "pdfPointWidth": 1080.0,
+    "pdfPointHeight": 1417.5,
+    "pixelWidth": 1440,
+    "pixelHeight": 1890,
+    "evidence": "docs/visual-acceptance/inputs/florist-catalog.png"
+  },
+  {
+    "page": 2,
+    "source": ".tmp/florist-checks/everyday.png",
+    "sha256": "1d0be8761154618f26b3dcf4e779918931d3f87fd673341afdb691def33901fe",
+    "pdfPointWidth": 810.0,
+    "pdfPointHeight": 1080.0,
+    "pixelWidth": 1080,
+    "pixelHeight": 1440,
+    "evidence": "docs/visual-acceptance/inputs/everyday.png"
+  },
+  {
+    "page": 3,
+    "source": ".tmp/florist-checks/soft-pink.png",
+    "sha256": "8d0798644c116e0822ae7d07bd1d69b2557f5532b1cb8daecb06925c01613f8c",
+    "pdfPointWidth": 810.0,
+    "pdfPointHeight": 1080.0,
+    "pixelWidth": 1080,
+    "pixelHeight": 1440,
+    "evidence": "docs/visual-acceptance/inputs/soft-pink.png"
+  },
+  {
+    "page": 4,
+    "source": ".tmp/florist-checks/generous.png",
+    "sha256": "37bff3cc41c1d5301c715b51c106d35044a3eb4f77cdced9a17a5597077928f3",
+    "pdfPointWidth": 810.0,
+    "pdfPointHeight": 1080.0,
+    "pixelWidth": 1080,
+    "pixelHeight": 1440,
+    "evidence": "docs/visual-acceptance/inputs/generous.png"
+  },
+  {
+    "page": 5,
+    "source": ".tmp/florist-checks/tall-lines.png",
+    "sha256": "e5b79dacfbea56175fe7f08bfb9c31dbe92b13499c3d0b5c28081a2f64380add",
+    "pdfPointWidth": 810.0,
+    "pdfPointHeight": 1080.0,
+    "pixelWidth": 1080,
+    "pixelHeight": 1440,
+    "evidence": "docs/visual-acceptance/inputs/tall-lines.png"
+  },
+  {
+    "page": 6,
+    "source": ".tmp/florist-checks/golden.png",
+    "sha256": "278f744e0bf2d6eb6f115d76460b16a91a29d7b09d55b691695c8dc6eca8124a",
+    "pdfPointWidth": 810.0,
+    "pdfPointHeight": 1080.0,
+    "pixelWidth": 1080,
+    "pixelHeight": 1440,
+    "evidence": "docs/visual-acceptance/inputs/golden.png"
+  },
+  {
+    "page": 7,
+    "source": ".tmp/florist-checks/twelve-stems.png",
+    "sha256": "0b00dfc05eb4532ee3b131c5a883ac8b720ccbeee7255be8f0f588dcb4a342e3",
+    "pdfPointWidth": 810.0,
+    "pdfPointHeight": 1080.0,
+    "pixelWidth": 1080,
+    "pixelHeight": 1440,
+    "evidence": "docs/visual-acceptance/inputs/twelve-stems.png"
+  }
+]

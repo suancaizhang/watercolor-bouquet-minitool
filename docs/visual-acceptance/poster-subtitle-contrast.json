@@ -1,0 +1,35 @@
+{
+  "method": "sRGB estimate from source gradient at y=164 and subtitle alpha=.72; not device measurement",
+  "result": [
+    {
+      "mood": "blush",
+      "subtitleContrast": 4.938842648125364,
+      "displaySizeAt375": 11.11111111111111
+    },
+    {
+      "mood": "cream",
+      "subtitleContrast": 4.307988403716962,
+      "displaySizeAt375": 11.11111111111111
+    },
+    {
+      "mood": "lavender",
+      "subtitleContrast": 4.802113351220734,
+      "displaySizeAt375": 11.11111111111111
+    },
+    {
+      "mood": "mint",
+      "subtitleContrast": 4.637679892553586,
+      "displaySizeAt375": 11.11111111111111
+    },
+    {
+      "mood": "coral",
+      "subtitleContrast": 4.987473155767214,
+      "displaySizeAt375": 11.11111111111111
+    },
+    {
+      "mood": "night",
+      "subtitleContrast": 6.782380501805383,
+      "displaySizeAt375": 11.11111111111111
+    }
+  ]
+}

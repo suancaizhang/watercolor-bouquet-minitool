@@ -1,0 +1,101 @@
+{
+  "zip": "release/watercolor-bouquet-minitool.zip",
+  "bytes": 859330,
+  "sha256": "7b1bf183363e3b8c709023a7770412626ba7f2953c8a805d051de312b1b12368",
+  "entries": 18,
+  "uncompressedBytes": 1124623,
+  "textBytes": 394358,
+  "matchesDist": true,
+  "files": [
+    {
+      "name": "css/app.css",
+      "bytes": 10339,
+      "sha256": "9a384212093446c8a6874c35625065a0961cdf456c225064535275d5b6f9e0b3"
+    },
+    {
+      "name": "js/app.js",
+      "bytes": 382622,
+      "sha256": "8cbfe034c1bce20d6ec267b6d58b8e0702499384434799fb5bfa0443ff9492cd"
+    },
+    {
+      "name": "index.html",
+      "bytes": 1397,
+      "sha256": "8bff1db492ded6d6c664254f6fd7aaac75bc8c2327d9da0c0403eb6dd584b174"
+    },
+    {
+      "name": "static/images/assets/botanical/blueBowl.png",
+      "bytes": 11147,
+      "sha256": "088cec7cb4336f0e3807010305c4d27d284ce61975554c3836c7f2f334ac4982"
+    },
+    {
+      "name": "static/images/assets/botanical/celadon.png",
+      "bytes": 17648,
+      "sha256": "5ab49b3ee1405830a7b6e376c0b1ff10926a63c725c79a3871170686d9f3162c"
+    },
+    {
+      "name": "static/images/assets/botanical/eucalyptus.png",
+      "bytes": 59107,
+      "sha256": "36b6fa15a70bb55a98a495aadc15108d47cfbbda5277c9385d58582aacd3ab87"
+    },
+    {
+      "name": "static/images/assets/botanical/fern.png",
+      "bytes": 68097,
+      "sha256": "5a9dd0d1da651e617c33183db7c5a5ee1cdd783e5cb063b75c5479c21435f9ee"
+    },
+    {
+      "name": "static/images/assets/botanical/glassJar.png",
+      "bytes": 21896,
+      "sha256": "8a0a3f39b6c498c7b2e24ad4ec4a65970c2867f6c491c53550268a2ac58bfe22"
+    },
+    {
+      "name": "static/images/assets/botanical/pinkRound.png",
+      "bytes": 19455,
+      "sha256": "1b94aa05b1baa7dcc3e6255a3cb9e5845234a97da66452d56cca0bdc20a4edd2"
+    },
+    {
+      "name": "static/images/assets/botanical/rosemary.png",
+      "bytes": 70822,
+      "sha256": "1da091dec768d2b31f7f19a5e9ac78594c482fb899c1d5061301d4e3a48e00e5"
+    },
+    {
+      "name": "static/images/assets/flowers/daisy.png",
+      "bytes": 52576,
+      "sha256": "a1e2bb24ad0168d1277e09cf73ddba1cf399c88c6aa704543c7e4b9003af0beb"
+    },
+    {
+      "name": "static/images/assets/flowers/hydrangea.png",
+      "bytes": 60222,
+      "sha256": "400fd6364a522387c19fc06476ace431f106726df8cca18f30bce323ac933804"
+    },
+    {
+      "name": "static/images/assets/flowers/lily.png",
+      "bytes": 58459,
+      "sha256": "26a8deacbbced8d47df37e0e852eae8254931f53a351cd984cb346c49d749dc5"
+    },
+    {
+      "name": "static/images/assets/flowers/peony.png",
+      "bytes": 60196,
+      "sha256": "e00d6aad420ddf5ad2e20223cae616b90fa0fd4de2c3d449702ee14b5ca1a78e"
+    },
+    {
+      "name": "static/images/assets/flowers/ranunculus.png",
+      "bytes": 60953,
+      "sha256": "f3ac5d6f9d8b895c6c7f57e504e9fa3d4b6b08b7a12d2c54c93b62ea92a84e30"
+    },
+    {
+      "name": "static/images/assets/flowers/rose.png",
+      "bytes": 54932,
+      "sha256": "8942ea10b467174db8b03f180da0e05702108be85b08170b4fa27036c9e65cfd"
+    },
+    {
+      "name": "static/images/assets/flowers/sunflower.png",
+      "bytes": 59827,
+      "sha256": "873be65a450d675573fe41b8d711588dc99c93a61692f8af23a16068658444bc"
+    },
+    {
+      "name": "static/images/assets/flowers/tulip.png",
+      "bytes": 54928,
+      "sha256": "bf78ea1ac46591753fedf57c055ab3133e0f2eac57c3b7eada653263a6dde9d2"
+    }
+  ]
+}
