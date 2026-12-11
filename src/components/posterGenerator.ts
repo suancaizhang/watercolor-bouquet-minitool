@@ -4,7 +4,7 @@ import { flowerSvg, greenSvg, svgDataUri, vaseSvg } from './watercolorSvg'
 import { flowerGeometry, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
 import { submergedStemsSvg } from './glassStems'
 
-import { paintMoodDecorations } from './moodDecorations'
+import { paintArtNouveauFrame } from './artNouveauPoster'
 
 const WIDTH = 1080
 const HEIGHT = 1440
@@ -53,15 +53,7 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('当前环境不支持 Canvas 2D')
   const mood = moodById(bouquet.moodId) || MOOD_OPTIONS[0]
-  const background = ctx.createLinearGradient(0, 0, 0, HEIGHT)
-  background.addColorStop(0, mood.top)
-  background.addColorStop(1, mood.bottom)
-  ctx.fillStyle = background
-  ctx.fillRect(0, 0, WIDTH, HEIGHT)
-  paintMoodDecorations(ctx, mood, WIDTH, HEIGHT)
-  ctx.strokeStyle = bouquet.moodId === 'night' ? '#697397' : '#ddc8c9'
-  ctx.lineWidth = 1.5
-  ctx.strokeRect(40, 40, WIDTH - 80, HEIGHT - 80)
+  const frame = paintArtNouveauFrame(ctx, bouquet.moodId)
 
   const vaseOption = VASE_OPTIONS.find(item => item.id === bouquet.vaseId)
   const greenOption = GREEN_OPTIONS.find(item => item.id === bouquet.greenId)
@@ -133,33 +125,33 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
 
   ctx.fillStyle = mood.ink
   ctx.textAlign = 'center'
-  ctx.font = '700 58px "PingFang SC", "Microsoft YaHei", sans-serif'
+  ctx.font = '500 48px "Songti SC", SimSun, Georgia, serif'
   const title = `${bouquet.creatorName} 的水彩花束`
-  let titleSize = 58
-  while (ctx.measureText(title).width > 940 && titleSize > 24) {
+  let titleSize = 48
+  while (ctx.measureText(title).width > 820 && titleSize > 24) {
     titleSize -= 2
-    ctx.font = `700 ${titleSize}px "PingFang SC", "Microsoft YaHei", sans-serif`
+    ctx.font = `500 ${titleSize}px "Songti SC", SimSun, Georgia, serif`
   }
-  ctx.fillText(title, WIDTH / 2, 112)
-  ctx.font = '32px "PingFang SC", "Microsoft YaHei", sans-serif'
-  ctx.globalAlpha = 0.72
+  ctx.fillText(title, WIDTH / 2, 164)
+  ctx.font = '25px "PingFang SC", "Microsoft YaHei", sans-serif'
+  ctx.globalAlpha = 0.85
   const subtitle = `${bouquet.flowers.length} 枝花材 · ${Array.from(new Set(bouquet.flowers.map(item => flowerName(item.flowerId)))).slice(0, 4).join('、')}`
-  let subtitleSize = 32
-  while (ctx.measureText(subtitle).width > 940 && subtitleSize > 22) {
+  let subtitleSize = 25
+  while (ctx.measureText(subtitle).width > 810 && subtitleSize > 22) {
     subtitleSize -= 2
     ctx.font = `${subtitleSize}px "PingFang SC", "Microsoft YaHei", sans-serif`
   }
-  ctx.fillText(subtitle, WIDTH / 2, 164)
+  ctx.fillText(subtitle, WIDTH / 2, 207)
   ctx.globalAlpha = 1
   if (!bouquet.flowers.some(item => item.blessing)) {
-    ctx.font = '36px "PingFang SC", "Microsoft YaHei", sans-serif'
+    ctx.font = '32px "Songti SC", SimSun, Georgia, serif'
     ctx.fillText('把日常的小小心意，装进一束花里。', WIDTH / 2, 1302)
   }
 
   const wishes = bouquet.flowers.filter(item => item.blessing).slice(-3)
   if (wishes.length) {
     const boxY = 1238
-    ctx.fillStyle = 'rgba(255,255,255,0.78)'
+    ctx.fillStyle = bouquet.moodId === 'night' ? '#2b3747' : frame.paper
     ctx.beginPath()
     ctx.moveTo(110, boxY)
     ctx.arcTo(970, boxY, 970, 1390, 34)
@@ -167,7 +159,7 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
     ctx.arcTo(110, 1390, 110, boxY, 34)
     ctx.arcTo(110, boxY, 970, boxY, 34)
     ctx.fill()
-    ctx.fillStyle = '#5a2741'
+    ctx.fillStyle = mood.ink
     ctx.textAlign = 'left'
     ctx.font = '28px "PingFang SC", "Microsoft YaHei", sans-serif'
     let y = boxY + 48

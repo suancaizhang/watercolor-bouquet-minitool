@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Text, View } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
@@ -33,6 +34,10 @@ export default function Index() {
   const [showWishes, setShowWishes] = useState(false)
   const [busy, setBusy] = useState(false)
   const [posterAction, setPosterAction] = useState<'share' | 'save' | 'note'>()
+  const [previewHeight, setPreviewHeight] = useState(300)
+  const [previewMinimum, setPreviewMinimum] = useState(180)
+  const compact = previewHeight < 270
+  const [replacement, setReplacement] = useState<FlowerId>()
   const [loading, setLoading] = useState(true)
   const [insets, setInsets] = useState<{ top: number; bottom: number }>()
 
@@ -85,16 +90,60 @@ export default function Index() {
   const maxSelectable = mode === 'creator' ? MAX_CREATOR_FLOWERS : 1
 
   function toggleFlower(id: FlowerId) {
-    setSelectedFlowers(current => {
-      if (current.includes(id)) return current.filter(item => item !== id)
-      if (maxSelectable === 1) return [id]
-      if (current.length >= maxSelectable) {
-        toast('最多选择 3 枝花材，可先移除已选花材')
-        return current
-      }
-      return [...current, id]
-    })
+    if (selectedFlowers.includes(id)) {
+      setSelectedFlowers(current => current.filter(item => item !== id))
+    } else if (maxSelectable === 1) {
+      setSelectedFlowers([id])
+    } else if (selectedFlowers.length >= maxSelectable) {
+      setReplacement(id)
+    } else {
+      setSelectedFlowers(current => [...current, id])
+    }
   }
+
+  useEffect(() => {
+    setPreviewHeight(300)
+    setReplacement(undefined)
+    setShowWishes(false)
+    Taro.pageScrollTo({ scrollTop: 0, duration: 0 })
+  }, [mode])
+
+  useEffect(() => {
+    if (mode === 'view') return
+    const update = () => {
+      if (window.innerWidth >= 900) { setPreviewHeight(300); return }
+      const dock = document.querySelector<HTMLElement>('.preview-dock')
+      if (!dock) return
+      const minimum = Math.max(155, Math.min(205, window.innerHeight * .26))
+      setPreviewMinimum(minimum)
+      let scrollportTop = 0
+      let parent = dock.parentElement
+      while (parent && parent !== document.body) {
+        if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) {
+          scrollportTop = parent.getBoundingClientRect().top + parent.clientTop
+          break
+        }
+        parent = parent.parentElement
+      }
+      const safeInset = insets ? insets.top + 8 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-top')) || 0) + 8
+      // The dock always occupies 300px: shrinking its bottom-aligned content
+      // cannot move the page, alter scrollHeight or retrigger scroll anchoring.
+      const hidden = Math.max(0, scrollportTop + safeInset - dock.getBoundingClientRect().top)
+      setPreviewHeight(Math.max(minimum, Math.min(300, 300 - hidden)))
+    }
+    const onScroll = (event: Event) => {
+      const page = document.querySelector('.page')
+      if (event.target instanceof Element && page && !event.target.contains(page)) return
+      update()
+    }
+    update()
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', update)
+    return () => { window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', update) }
+  }, [insets, mode])
+
+  const initialFlowers = bouquet?.flowers.filter(item => item.createdAt === bouquet.createdAt && item.contributorName === bouquet.creatorName && !item.blessing) || []
+  const wishes = bouquet?.flowers.filter(item => !initialFlowers.includes(item)) || []
 
   async function submit() {
     if (busy) return
@@ -201,16 +250,16 @@ export default function Index() {
   const stageMood = bouquet?.moodId || moodId
 
   return (
-    <View className='page' style={insets ? { paddingTop: `${insets.top + 20}px`, paddingBottom: `${insets.bottom + 24}px` } : undefined}>
+    <View className='page' style={{ '--preview-height': `${previewHeight}px`, '--preview-minimum': `${previewMinimum}px`, '--studio-top': insets ? `${insets.top + 8}px` : 'calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 8px)', ...(insets ? { paddingTop: `${insets.top + 12}px`, paddingBottom: `${insets.bottom + 24}px` } : {}) } as CSSProperties}>
       <View className='page__header'>
         <View>
-          <Text className='page__eyebrow'>A LITTLE BLOOM, A LITTLE LOVE</Text>
           <Text className='page__title'>{mode === 'creator' ? '把心意，慢慢插成花' : mode === 'contributor' ? '一起添一朵花' : '花束完成啦'}</Text>
         </View>
         <Text className='page__link' onClick={openLatest}>我的花束</Text>
       </View>
         <View className={`studio-layout ${mode !== 'view' ? 'studio-layout--editing' : ''}`}>
           {mode !== 'creator' && bouquet && <Text className='invite'>{bouquet.creatorName} 的花束 · {bouquet.flowers.length}/{MAX_FLOWERS}</Text>}
+          <View className={`preview-dock ${compact && mode !== 'view' ? 'preview-dock--compact' : ''}`}>
           <BouquetStage
             flowers={stageFlowers}
             vaseId={bouquet?.vaseId || vaseId}
@@ -219,25 +268,34 @@ export default function Index() {
             activeFlowerId={activeFlowerId}
             newestFlowerId={newestFlowerId}
             immersive={mode === 'view'}
+            compact={compact && mode !== 'view'}
+            previewHeight={mode !== 'view' ? previewHeight : undefined}
             onFlowerTap={entry => setActiveFlowerId(current => current === entry.id ? undefined : entry.id)}
             onCloseBubble={() => setActiveFlowerId(undefined)}
           />
+          </View>
           {loading ? <Text className='loading'>正在打开花束…</Text> : mode === 'view' && bouquet ? (
             <View className='view-panel'>
               <Text className='view-panel__title'>{buildShareTitle(bouquet)}</Text>
-              <Text className='view-panel__hint'>{bouquet.flowers.length >= MAX_FLOWERS ? '12 枝花材已经插满，点花朵可以看祝福' : `点花朵可以看祝福，还可以加入 ${MAX_FLOWERS - bouquet.flowers.length} 枝花材`}</Text>
+              <Text className='view-panel__hint'>{bouquet.flowers.length >= MAX_FLOWERS ? '12 枝花材已经插满，点花朵可以看祝福' : '花束做好了，点花朵看看心意'}</Text>
               <View className='view-panel__actions'>
                 <Button className='primary-button' disabled={busy || undefined} onClick={postNote}><Text className='action-label'>{posterAction === 'note' ? '正在准备笔记…' : '发小红书笔记'}</Text></Button>
-                <Button className='secondary-button' disabled={busy || undefined} onClick={share}><Text className='action-label'>{posterAction === 'share' ? '正在准备分享…' : '分享花束图片'}</Text></Button>
-                <Button className='secondary-button' disabled={busy || undefined} onClick={savePoster}><Text className='action-label'>{posterAction === 'save' ? '正在生成配图…' : '保存 3:4 笔记配图'}</Text></Button>
+                <View className='view-panel__secondary'><Button className='secondary-button' disabled={busy || undefined} onClick={share}><Text className='action-label'>{posterAction === 'share' ? '正在准备分享…' : '分享图片'}</Text></Button>
+                <Button className='secondary-button' disabled={busy || undefined} onClick={savePoster}><Text className='action-label'>{posterAction === 'save' ? '正在生成配图…' : '保存图片'}</Text></Button>
+                </View>
               </View>
+              <Text className='view-panel__format'>3:4 高清花卡 · 保存后可用作笔记配图</Text>
               <Text className='view-panel__note'>发笔记将带入花束配图与文案，可在小红书编辑后确认发布。花束保存在当前设备。</Text>
               <View className='view-panel__links'>
-                <Text onClick={() => setShowWishes(value => !value)}>{showWishes ? '收起祝福' : `祝福列表 (${bouquet.flowers.length})`}</Text>
-                {bouquet.flowers.length < MAX_FLOWERS && <Text onClick={() => { setMode('contributor'); setSelectedFlowers([]) }}>继续添花</Text>}
+                <Text onClick={() => setShowWishes(value => !value)}>{showWishes ? '收起祝福' : `花束心意 (${wishes.length + (initialFlowers.length ? 1 : 0)})`}</Text>
+                {bouquet.flowers.length < MAX_FLOWERS && <Text onClick={() => { setMode('contributor'); setSelectedFlowers([]) }}>继续添花（还可添 {MAX_FLOWERS - bouquet.flowers.length} 枝）</Text>}
+                <Text onClick={() => Taro.pageScrollTo({ scrollTop: 0, duration: 250 })}>查看完整花束</Text>
                 <Text onClick={startNew}>重新做一束</Text>
               </View>
-              {showWishes && <View className='wish-list'>{bouquet.flowers.map(item => <View key={item.id} className='wish-list__item'><Text className='wish-list__name'>{item.contributorName} · {flowerName(item.flowerId)}</Text><Text className='wish-list__text'>{item.blessing || '发起了这束花'}</Text></View>)}</View>}
+              {showWishes && <View className='wish-list'>
+                {!!initialFlowers.length && <View className='wish-list__item'><Text className='wish-list__name'>{bouquet.creatorName} 创建了这束花</Text><Text className='wish-list__text'>{initialFlowers.map(item => flowerName(item.flowerId)).join(' · ')}</Text></View>}
+                {wishes.map(item => <View key={item.id} className='wish-list__item'><Text className='wish-list__name'>{item.contributorName} · {flowerName(item.flowerId)}</Text><Text className='wish-list__text'>{item.blessing || '添了一枝花，送来一份心意'}</Text></View>)}
+              </View>}
             </View>
           ) : (
             <CreatorControls
@@ -251,8 +309,8 @@ export default function Index() {
               blessing={blessing}
               busy={busy}
               onToggleFlower={toggleFlower}
-              onVase={id => setVaseId(current => current === id ? 'none' : id)}
-              onGreen={id => setGreenId(current => current === id ? 'none' : id)}
+              onVase={id => { setVaseId(current => current === id ? 'none' : id) }}
+              onGreen={id => { setGreenId(current => current === id ? 'none' : id) }}
               onMood={setMoodId}
               onName={setName}
               onBlessing={setBlessing}
@@ -260,6 +318,13 @@ export default function Index() {
             />
           )}
         </View>
+      {replacement && <View className='replacement-backdrop' onClick={() => setReplacement(undefined)}>
+        <View className='replacement-sheet' role='dialog' aria-modal='true' aria-label='选择要替换的花材' onClick={event => event.stopPropagation()}>
+          <Text className='controls__strong'>用{flowerName(replacement)}替换哪一枝？</Text>
+          {selectedFlowers.map(id => <Button className='secondary-button' key={id} onClick={() => { setSelectedFlowers(current => current.map(item => item === id ? replacement : item)); setReplacement(undefined) }}>{flowerName(id)}</Button>)}
+          <Button className='secondary-button' onClick={() => setReplacement(undefined)}>取消</Button>
+        </View>
+      </View>}
     </View>
   )
 }

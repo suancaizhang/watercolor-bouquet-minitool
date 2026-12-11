@@ -224,3 +224,40 @@ $line: #e5dcd3;
 .page .text-input.is-focused { border-color: #af4666; box-shadow: 0 0 0 3PX rgba(175,70,102,.12); }
 .name-field-head { align-items: baseline; }
 .name-field-count { flex-shrink: 0; margin-left: 12PX; color: #75655f; font-size: 12PX; font-variant-numeric: tabular-nums; }
+
+/* Mobile studio: reserve native chrome, keep preview and category tools together. */
+.preview-dock { position: relative; min-width: 0; }
+.stage:after { content: none; }
+.page__eyebrow { display: none; }
+.controls__intro, .view-panel__hint, .view-panel__note, .controls__footnote,
+.material-scroll-hint, .field-count, .flower-selection__label { color: #66565f; }
+.view-panel__secondary { display: flex; justify-content: space-between; }
+.page .view-panel__secondary .secondary-button { width: 48.5%; font-size: 15PX; margin-top: 12PX; min-height: 48PX; }
+.page .primary-button { box-shadow: 0 3PX 10PX rgba(130,55,80,.1); }
+.page .primary-button:not([disabled]):active { box-shadow: none; transform: none; }
+.view-panel__format { display: block; text-align: center; color: #66565f; font-size: 12PX; margin-top: 12PX; line-height: 1.6; }
+.view-panel__note { font-size: 12PX; }
+.view-panel__links > * { min-height: 44PX; box-sizing: border-box; display: flex; align-items: center; }
+.replacement-backdrop { position: fixed; z-index: 200; top: 0; right: 0; bottom: 0; left: 0; background: rgba(45,30,40,.35); display: flex; align-items: flex-end; justify-content: center; }
+.replacement-sheet { box-sizing: border-box; width: 100%; max-width: 520PX; max-height: 85vh; overflow-y: auto; padding: 24PX 20PX; padding-bottom: calc(24PX + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); border-radius: 24PX 24PX 0 0; background: #fff9fb; }
+.page .replacement-sheet .secondary-button { min-height: 48PX; margin-top: 12PX; font-size: 16PX; }
+@media (min-width: 900PX) {
+  .preview-dock { position: sticky; top: 24PX; }
+  .preview-dock .stage { position: relative; top: auto; }
+}
+@media (max-width: 899PX) {
+  .studio-layout--editing .preview-dock { position: sticky; top: calc(var(--studio-top, 8PX) - 300PX + var(--preview-minimum, 180PX)); height: 300PX; z-index: 60; background: transparent; border-radius: 22PX; pointer-events: none; overflow-anchor: none; }
+  .preview-dock .stage, .studio-layout--editing .preview-dock .stage { position: relative; top: auto; height: 300PX; min-height: 0; border-radius: 22PX; }
+  .studio-layout--editing .preview-dock .stage { position: absolute; top: auto; bottom: 0; left: 0; right: 0; box-sizing: border-box; height: var(--preview-height, 300PX); min-height: 0; max-height: none; pointer-events: auto; }
+  .preview-dock--compact .stage__caption { display: none; }
+  .preview-dock .stage__caption { top: 14PX; right: 12PX; left: 12PX; }
+  .studio-layout--editing .controls { margin-top: 8PX; padding: 12PX; overflow: visible; }
+  .material-tabs { position: sticky; top: calc(var(--studio-top, 8PX) + var(--preview-height, 300PX)); z-index: 61; margin-bottom: 8PX; background: #f8e7ee; }
+  .material-panel { height: 260PX; }
+  .flower-selection { padding-bottom: 4PX; }
+  .flower-selection__items { margin-top: 4PX; flex-wrap: nowrap; overflow-x: auto; }
+  .page .selected-flower { padding: 6PX 8PX; margin-right: 5PX; font-size: 11PX; white-space: nowrap; }
+  .page .flower-filter { min-height: 44PX; padding: 4PX; }
+  .stage__bubble { top: 10PX; width: 94%; }
+  .blessing-bubble { max-height: 140PX; overflow-y: auto; padding: 12PX; }
+}

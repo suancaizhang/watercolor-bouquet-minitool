@@ -1,8 +1,8 @@
 import type { FlowerEntry, FlowerSlot } from '../types/bouquet'
 
 export const BOUQUET_SLOTS: FlowerSlot[] = [
-  { x: 0, y: -10, rotate: 4, scale: 1.04, stemLength: 46 },
-  { x: -18, y: 1, rotate: -12, scale: .94, stemLength: 60 },
+  { x: 0, y: -10, rotate: -20, scale: 1.04, stemLength: 43 },
+  { x: -18, y: 1, rotate: -2, scale: .94, stemLength: 60 },
   { x: 18, y: 1, rotate: 16, scale: 1.03, stemLength: 40 },
   { x: -31, y: 12, rotate: -25, scale: 0.88, stemLength: 39 },
   { x: 31, y: 12, rotate: 22, scale: 0.9, stemLength: 44 },
