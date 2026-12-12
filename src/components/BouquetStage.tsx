@@ -5,7 +5,7 @@ import { moodById } from '../config/bouquetAssets'
 import type { FlowerEntry, GreenId, MoodId, VaseId } from '../types/bouquet'
 import BlessingBubble from './BlessingBubble'
 import { FlowerArt, GreenArt, VaseArt } from './WatercolorArt'
-import { flowerGeometry, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
+import { arrangedFlowers, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
 import { submergedStemsSvg } from './glassStems'
 import { MOOD_CIRCLES, MOOD_PETALS, petalSvg } from './moodDecorations'
 import { svgDataUri } from './watercolorSvg'
@@ -78,8 +78,7 @@ export default function BouquetStage(props: Props) {
         <View className='stage__vase stage__vase--back' style={vaseStyle}><VaseArt id={props.vaseId} className='stage__vase-art' /></View>
         <View className='stage__greens' style={{ left: Taro.pxTransform(green.left), top: Taro.pxTransform(green.top), bottom: 'auto', width: Taro.pxTransform(green.width), height: Taro.pxTransform(green.height), transformOrigin: `${Taro.pxTransform(green.pivotX)} ${Taro.pxTransform(green.pivotY)}`, transform: `rotate(${green.rotate}deg)` }}><GreenArt id={props.greenId} className='stage__green-art' /></View>
         <View className='stage__flowers'>
-          {props.flowers.map(entry => {
-            const slot = flowerGeometry(entry.flowerId, entry.slotIndex, props.flowers.length)
+          {arrangedFlowers(props.flowers).map(({ entry, slot }) => {
             return (
               <View
                 key={entry.id}

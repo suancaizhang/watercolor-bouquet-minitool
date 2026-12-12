@@ -1,7 +1,7 @@
 import { flowerName, MOOD_OPTIONS, FLOWER_OPTIONS, GREEN_OPTIONS, VASE_OPTIONS, moodById } from '../config/bouquetAssets'
 import type { Bouquet } from '../types/bouquet'
 import { flowerSvg, greenSvg, svgDataUri, vaseSvg } from './watercolorSvg'
-import { flowerGeometry, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
+import { arrangedFlowers, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
 import { submergedStemsSvg } from './glassStems'
 
 import { paintArtNouveauFrame } from './artNouveauPoster'
@@ -58,11 +58,12 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   const vaseOption = VASE_OPTIONS.find(item => item.id === bouquet.vaseId)
   const greenOption = GREEN_OPTIONS.find(item => item.id === bouquet.greenId)
   const submergedSvg = submergedStemsSvg(bouquet.vaseId, bouquet.flowers, bouquet.greenId)
+  const arrangement = arrangedFlowers(bouquet.flowers)
   const [vase, green, flowers, stems, submerged] = await Promise.all([
     bouquet.vaseId === 'none' ? Promise.resolve(null) : loadImage(resolveAsset(vaseOption?.imageUrl, vaseSvg(bouquet.vaseId))),
     bouquet.greenId === 'none' ? Promise.resolve(null) : loadImage(resolveAsset(greenOption?.imageUrl, greenSvg(bouquet.greenId))),
-    Promise.all(bouquet.flowers.map(item => loadImage(resolveAsset(FLOWER_OPTIONS.find(option => option.id === item.flowerId)?.imageUrl, flowerSvg(item.flowerId))))),
-    Promise.all(bouquet.flowers.map(item => loadImage(svgDataUri(paintedStemSvg(flowerGeometry(item.flowerId, item.slotIndex, bouquet.flowers.length).stemHeight, item.slotIndex))))),
+    Promise.all(arrangement.map(({ entry }) => loadImage(resolveAsset(FLOWER_OPTIONS.find(option => option.id === entry.flowerId)?.imageUrl, flowerSvg(entry.flowerId))))),
+    Promise.all(arrangement.map(({ entry, slot }) => loadImage(svgDataUri(paintedStemSvg(slot.stemHeight, entry.slotIndex))))),
     submergedSvg ? loadImage(svgDataUri(submergedSvg)) : Promise.resolve(null)
   ])
 
@@ -97,8 +98,7 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
     ctx.drawImage(green, greenLayout.left, greenLayout.top, greenLayout.width, greenLayout.height)
     ctx.restore()
   }
-  bouquet.flowers.forEach((item, index) => {
-    const slot = flowerGeometry(item.flowerId, item.slotIndex, bouquet.flowers.length)
+  arrangement.forEach(({ slot }, index) => {
     const stemHeight = slot.stemHeight
     ctx.save()
     ctx.translate(slot.x * unit, slot.y * unit)

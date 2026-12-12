@@ -11,7 +11,8 @@ global.Image = class extends Image {
 global.document = { createElement: () => createCanvas(1080, 1440) }
 const { FLOWER_OPTIONS, VASE_OPTIONS, GREEN_OPTIONS } = require('../src/config/bouquetAssets.ts')
 const { flowerSvg, vaseSvg, greenSvg } = require('../src/components/watercolorSvg.ts')
-const { flowerGeometry, vaseGeometry, greenGeometry } = require('../src/components/bouquetGeometry.ts')
+const { flowerGeometry, vaseGeometry, greenGeometry, VASE_MOUTHS, SCENE } = require('../src/components/bouquetGeometry.ts')
+const { flowerStemJoin } = require('../src/components/glassStems.ts')
 const { renderBouquetPoster } = require('../src/components/posterGenerator.ts')
 const out = path.resolve(__dirname, '../.tmp/florist-checks')
 fs.mkdirSync(out, { recursive: true })
@@ -40,7 +41,14 @@ async function main() {
   fs.writeFileSync(path.join(out, 'catalog.png'), sheet.toBuffer('image/png'))
   for (const flower of FLOWER_OPTIONS) for (const vase of VASE_OPTIONS) for (let i = 0; i < 12; i++) {
     const geometry = flowerGeometry(flower.id, i, 12)
-    assert(Math.abs(geometry.x * 5) < vaseGeometry(vase.id).neckRadius, `${flower.id}/${vase.id} outside mouth`)
+    const join = flowerStemJoin({ flowerId: flower.id, slotIndex: i }, 12)
+    const radius = vaseGeometry(vase.id).neckRadius
+    const depth = VASE_MOUTHS[vase.id].ry * SCENE.vaseHeight / 380
+    const halfWidth = join.width / 2
+    const rimX = join.x - join.y * join.slope
+    const label = `${flower.id}/${vase.id} slot ${i}`
+    assert(Math.abs(rimX) + halfWidth * Math.hypot(1, join.slope) < radius, `${label} crosses rim`)
+    assert(join.y >= 0 && ((Math.abs(join.x) + halfWidth) / radius) ** 2 + (join.y / depth) ** 2 < 1, `${label} outside opening`)
     assert(geometry.stemHeight > 0)
   }
   const scenes = [

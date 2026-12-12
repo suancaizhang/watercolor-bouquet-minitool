@@ -6,7 +6,7 @@ import { flowerGeometry, greenGeometry, SCENE, stemBend } from './bouquetGeometr
 export function flowerStemJoin(entry: FlowerEntry, count: number) {
   const slot = flowerGeometry(entry.flowerId, entry.slotIndex, count)
   const angle = slot.rotate * Math.PI / 180
-  const dx = -stemBend(entry.slotIndex) * .35
+  const dx = -stemBend(entry.slotIndex, slot.stemHeight) * .35
   const dy = slot.stemHeight * .32
   return { x: slot.x * SCENE.unit, y: slot.y * SCENE.unit,
     slope: (dx * Math.cos(angle) - dy * Math.sin(angle)) / (dx * Math.sin(angle) + dy * Math.cos(angle)),
