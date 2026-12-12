@@ -88,7 +88,7 @@ export default function BouquetStage(props: Props) {
                 onClick={() => props.onFlowerTap(entry)}
               >
                 <View className='stem-flower__sway' style={{ animationDelay: `${entry.slotIndex * -0.37}s` }}>
-                  <FlowerArt id={entry.flowerId} className='stem-flower__head' style={{ width: Taro.pxTransform(slot.width), height: Taro.pxTransform(slot.height), marginBottom: Taro.pxTransform(-slot.overlap) }} />
+                  <FlowerArt id={entry.flowerId} className='stem-flower__head' style={{ left: Taro.pxTransform(slot.offsetX), width: Taro.pxTransform(slot.width), height: Taro.pxTransform(slot.height), marginBottom: Taro.pxTransform(-slot.overlap) }} />
                   <Image className='stem-flower__stem' src={svgDataUri(paintedStemSvg(slot.stemHeight, entry.slotIndex))} style={{ width: Taro.pxTransform(72), height: Taro.pxTransform(slot.stemHeight) }} mode='scaleToFill' />
                 </View>
               </View>

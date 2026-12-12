@@ -1,9 +1,9 @@
 {
   "zip": "F:\\workspace\\project2\\release\\watercolor-bouquet-minitool.zip",
-  "bytes": 1826788,
-  "sha256": "e4ae45c0d74d2d442b37d52e64243ce6173efb0c48672a62b64b1b35631b9251",
-  "files": 23,
-  "uncompressedBytes": 2121572,
+  "bytes": 3188660,
+  "sha256": "70b3b02787b874b9ceedbc8f039126a28b16515db61ec23fae934a3b60e24d62",
+  "files": 32,
+  "uncompressedBytes": 3488485,
   "skillVersion": "1.11.1",
-  "auditWarnings": 0
+  "auditWarnings": 1
 }

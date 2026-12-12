@@ -1,3 +1,12 @@
+import lisianthusWhite from '../assets/flowers/lisianthusWhite.png'
+import lisianthusChampagne from '../assets/flowers/lisianthusChampagne.png'
+import lisianthusPink from '../assets/flowers/lisianthusPink.png'
+import chamomile from '../assets/flowers/chamomile.png'
+import gypsophila from '../assets/flowers/gypsophila.png'
+import sprayRoseCandy from '../assets/flowers/sprayRoseCandy.png'
+import sprayRoseOrange from '../assets/flowers/sprayRoseOrange.png'
+import stock from '../assets/flowers/stock.png'
+import delphinium from '../assets/flowers/delphinium.png'
 import carnationChampagneImage from '../assets/flowers/carnationChampagne.png'
 import carnationRedImage from '../assets/flowers/carnationRed.png'
 import rosePinkImage from '../assets/flowers/rosePink.png'
@@ -30,6 +39,7 @@ export interface AssetOption<T extends string> {
 export interface FlowerOption extends AssetOption<FlowerId> {
   group: 'focal' | 'filler' | 'line'
   form?: 'single' | 'spray' | 'airy' | 'line'
+  stemRoot?: [number, number]
   featured?: boolean
 }
 
@@ -55,15 +65,15 @@ export const FLOWER_OPTIONS: FlowerOption[] = [
   { id: 'carnationPink', imageUrl: carnationPinkImage, name: '粉康乃馨', group: 'focal', featured: true, hint: '细碎褶边，温柔百搭' },
   { id: 'carnationRed', imageUrl: carnationRedImage, name: '红康乃馨', group: 'focal', hint: '一抹暖红，点亮花束' },
   { id: 'carnationChampagne', imageUrl: carnationChampagneImage, name: '香槟康乃馨', group: 'focal', hint: '浅杏色，适合复古配色' },
-  { id: 'lisianthusWhite', name: '白洋桔梗', group: 'filler', form: 'spray', featured: true, hint: '柔软杯形花，填补空隙' },
-  { id: 'lisianthusChampagne', name: '香槟洋桔梗', group: 'filler', form: 'spray', hint: '奶油薄瓣，柔和花束边缘' },
-  { id: 'lisianthusPink', name: '粉洋桔梗', group: 'filler', form: 'spray', hint: '轻盈粉白，搭配主花' },
-  { id: 'chamomile', name: '洋甘菊', group: 'filler', form: 'airy', featured: true, hint: '多头小白花，日系清新' },
-  { id: 'gypsophila', name: '满天星', group: 'filler', form: 'airy', featured: true, hint: '细枝白色花雾，增加留白' },
-  { id: 'sprayRoseCandy', name: '狂欢泡泡', group: 'filler', form: 'spray', featured: true, hint: '粉色多头玫瑰，增加层次' },
-  { id: 'sprayRoseOrange', name: '橙色芭比', group: 'filler', form: 'spray', hint: '杏橙多头玫瑰，小而蓬松' },
-  { id: 'stock', name: '紫罗兰', group: 'line', form: 'line', featured: true, hint: '渐高花序，拉开花束层次' },
-  { id: 'delphinium', name: '小飞燕', group: 'line', form: 'line', featured: true, hint: '疏朗蓝紫花，勾勒轻盈轮廓' },
+  { id: 'lisianthusWhite', imageUrl: lisianthusWhite, stemRoot: [192, 578], name: '白洋桔梗', group: 'filler', form: 'spray', featured: true, hint: '柔软杯形花，填补空隙' },
+  { id: 'lisianthusChampagne', imageUrl: lisianthusChampagne, stemRoot: [207, 583], name: '香槟洋桔梗', group: 'filler', form: 'spray', hint: '奶油薄瓣，柔和花束边缘' },
+  { id: 'lisianthusPink', imageUrl: lisianthusPink, stemRoot: [192, 577], name: '粉洋桔梗', group: 'filler', form: 'spray', hint: '轻盈粉白，搭配主花' },
+  { id: 'chamomile', imageUrl: chamomile, stemRoot: [198, 576], name: '洋甘菊', group: 'filler', form: 'airy', featured: true, hint: '多头小白花，日系清新' },
+  { id: 'gypsophila', imageUrl: gypsophila, stemRoot: [211, 575], name: '满天星', group: 'filler', form: 'airy', featured: true, hint: '细枝白色花雾，增加留白' },
+  { id: 'sprayRoseCandy', imageUrl: sprayRoseCandy, stemRoot: [212, 537], name: '狂欢泡泡', group: 'filler', form: 'spray', featured: true, hint: '粉色多头玫瑰，增加层次' },
+  { id: 'sprayRoseOrange', imageUrl: sprayRoseOrange, stemRoot: [196, 557], name: '橙色芭比', group: 'filler', form: 'spray', hint: '杏橙多头玫瑰，小而蓬松' },
+  { id: 'stock', imageUrl: stock, stemRoot: [206, 583], name: '紫罗兰', group: 'line', form: 'line', featured: true, hint: '渐高花序，拉开花束层次' },
+  { id: 'delphinium', imageUrl: delphinium, stemRoot: [205, 581], name: '小飞燕', group: 'line', form: 'line', featured: true, hint: '疏朗蓝紫花，勾勒轻盈轮廓' },
   { id: 'peony', name: '粉色牡丹', imageUrl: peonyImage, group: 'focal' },
   { id: 'daisy', name: '白雏菊', imageUrl: daisyImage, group: 'focal' },
   { id: 'ranunculus', name: '橘色洋牡丹', imageUrl: ranunculusImage, group: 'focal' },

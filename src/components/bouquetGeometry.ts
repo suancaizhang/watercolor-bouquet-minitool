@@ -42,11 +42,16 @@ export function greenGeometry(id: GreenId) {
 /** Shared by stage and poster: a sprig is one choice, regardless of blossom count. */
 export function flowerGeometry(id: FlowerId, index: number, count: number) {
   const slot = slotFor(index, count)
-  const form = FLOWER_OPTIONS.find(option => option.id === id)?.form
-  const [width, height] = form === 'line' ? [145, 270] : form === 'airy' ? [226, 238] : form === 'spray' ? [215, 258] : form === 'single' ? [210, 252] : [184, 184]
-  const overlap = form ? 12 : SCENE.headOverlap
+  const option = FLOWER_OPTIONS.find(item => item.id === id)
+  const form = option?.form
+  const stemRoot = option?.stemRoot
+  const [defaultWidth, height] = form === 'line' ? [145, 270] : form === 'airy' ? [226, 238] : form === 'spray' ? [215, 258] : form === 'single' ? [210, 252] : [184, 184]
+  const imageScale = height / 624
+  const width = stemRoot ? 416 * imageScale : defaultWidth
+  const offsetX = stemRoot ? width / 2 - stemRoot[0] * imageScale : 0
+  const overlap = stemRoot ? height - stemRoot[1] * imageScale : form ? 12 : SCENE.headOverlap
   const stemHeight = Math.max(80, slot.stemLength * SCENE.unit - (height - SCENE.head) + (form === 'line' ? 20 : form ? -35 : 0))
-  return { ...slot, width, height, overlap, stemHeight }
+  return { ...slot, width, height, offsetX, overlap, stemHeight }
 }
 
 export function vaseGeometry(id: VaseId) {

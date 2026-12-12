@@ -105,7 +105,7 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
     ctx.rotate((slot.rotate * Math.PI) / 180)
     ctx.scale(slot.scale, slot.scale)
     ctx.drawImage(stems[index], -36, -stemHeight, 72, stemHeight)
-    ctx.drawImage(flowers[index], -slot.width / 2, -stemHeight - slot.height + slot.overlap, slot.width, slot.height)
+    ctx.drawImage(flowers[index], slot.offsetX - slot.width / 2, -stemHeight - slot.height + slot.overlap, slot.width, slot.height)
     ctx.restore()
   })
   if (submerged) ctx.drawImage(submerged, geometry.left, geometry.top, geometry.width, geometry.height)
