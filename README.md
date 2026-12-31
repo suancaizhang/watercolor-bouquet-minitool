@@ -2,7 +2,7 @@
 
 Taro 3.6 + React 18 + TypeScript，编译为 H5 后打成小红书小工具离线 ZIP。
 
-已提供 22 个花材选项、8 款花瓶和 8 种配叶（另有无配叶选项），由 15 款原创水彩 PNG 与新增植物 SVG 组成，支持手机单栏、桌面双栏、花束图片分享及 3:4 海报。当前为本机数据原型，尚不支持跨用户接力。最近的扩充见 [花店经典花材记录](docs/florist-expansion-2026-12-11.md)。
+已提供 26 个花材选项（15 主花 / 8 配花 / 3 线条）、8 款花器、8 种配叶与无配叶选项、6 种纸色氛围；支持手机单栏、桌面双栏、花束图片分享、3:4 花卡与小红书笔记。当前为本机数据原型，尚不支持跨用户接力。2026-12-29 的画稿更新见 [水彩画稿记录](docs/watercolor-artwork.md)，此前的扩充见 [花店经典花材记录](docs/florist-expansion-2026-12-11.md)。
 
 ## 命令
 
@@ -14,7 +14,12 @@ npm run verify:ui           # 构建后：按钮 CSS 与 Canvas 海报回归检�
 npm run verify:florist      # 全素材解码、瓶口几何与混搭海报检查
 npm run preview:h5          # 浏览器试玩，模拟 SDK 不进入发布包
 npm run verify:platform     # 模拟 SDK：存储、相册逐项结果、安全区回归
+npm run verify:mobile       # React/jsdom：容器安全区、撤销、选花与花册恢复
+npm run verify:browser      # Playwright：14 种视口、离线试玩与原生 PNG 字节
+npm run test:e2e            # 无头 Chrome 冒烟：署名 → 制作 → 保存 → 重新做一束
 npm run audit:minitool      # 最终 dist：ES2017、资源、禁用 API、CSS 基线静态门禁
+npm run verify:package      # 从 ZIP 回读：清单、CRC、SHA-256 与 dist 逐字节比对
+npm run render:listing      # 用花束绘制引擎重新渲染 release/listing 的 cover-v4 / icon-v4
 ```
 
 ## 目录
@@ -26,6 +31,9 @@ scripts/inspect-page.mjs        无头 Chrome + 模拟 window.xhs 的冒烟检�
 src/index.html                  入口与 JS 加载前的静态首屏
 src/pages/index/                单页状态机：creator / contributor / view
 src/components/BouquetStage.tsx 花束舞台（z-index 10/20/30/40/50 分层）
+src/components/bouquetScene.ts  预览与花卡共用的花束绘制引擎
+src/components/glassArt.ts      透明玻璃花器的前后轮廓与水面
+src/components/glassStems.ts    瓶内折射茎干与瓶口接点
 src/components/slotCalculator.ts 12 个扇形插花槽位
 src/components/CreatorControls.tsx 选花、花瓶、配叶、氛围、昵称、祝福
 src/components/BlessingBubble.tsx 祝福气泡
@@ -51,10 +59,11 @@ src/services/bouquetStore.ts    createBouquet / getBouquetById / addFlowerToBouq
 - 相册保存优先使用 `saveMediaToPhotosAlbum` 并检查逐项结果；旧客户端保留 `saveImageToPhotosAlbum`，由客户端处理授权。
 
 
-## 最新交付（2026-12-11）
+## 最新交付（2026-12-31）
 
-- 默认进入花束定制，选择区包含主花、配花、线条，以及花瓶、配叶、氛围；不再显示 Cake / Pets / 精选入口。
-- 五款新增水彩花头、八款配叶布局、玻璃瓶内外枝条衔接、氛围圆点与花瓣、输入框对齐已更新。
-- 完成页支持发小红书笔记（postNote，携带 3:4 海报与文案）、分享图片和保存相册；浏览器试玩仅模拟预览。
-- [最新 ZIP](release/watercolor-bouquet-minitool.zip) · [包大小与 SHA256](release/packaging-summary.json) · [打包校验记录](docs/compliance/packaging-final-2026-12-11.md)。
-- 本地构建、静态审计与模拟 SDK 检查已通过；创服模拟器和 Android/iOS 真机验收尚未完成。
+- 水彩画稿整体更新：以 7 张原始画稿拆分素材，配叶、主花、姿态图集、纸张与落瓣装饰全部重绘；花材 26 种、花器 8 款、配叶 8 种（另有「无配叶」）、纸色 6 种。
+- 预览与 3:4 花卡共用同一绘制引擎：花头姿态、前后层次、瓶口遮挡、玻璃内外茎干连续，以及 Art Nouveau 纸面边框与夜色纸纹。
+- 上架素材 `release/listing/cover-v4.png`（1080×1440）与 `icon-v4.png`（1080×1080）由 `scripts/render-listing.cjs` 从应用同一引擎直接渲染，标题「花间小笺」与产品一致；旧 AI 生成封面/图标保留未覆盖，详见 [listing 说明](release/listing/README.md)。
+- [最新 ZIP](release/watercolor-bouquet-minitool.zip) · [包大小与 SHA256](release/packaging-summary.json)：44 个文件、2,065,606 字节，SHA-256 `155cae3f9ca084869fb50b758912aa2ab1ca782fc9b25adbc21900a565297ac4`，回读与 `dist` 逐字节一致。
+- 已通过：`typecheck`、`build:h5`、`verify:ui`、`verify:florist`（42 项素材解码、16,224 次瓶口几何、29 张混搭海报）、`verify:platform`（30 项）、`verify:mobile`、`verify:browser`（14 种视口、5 张原生 PNG、0 警告 0 错误）、`test:e2e`（8 步）、`audit:minitool`（44 文件）。记录见 [2026-12-31 验收](docs/polish-2026-12-31.md)。
+- 创服模拟器、Android/iOS 真机验收与平台上传仍未执行；浏览器与模拟 SDK 结果不能替代真机验收。

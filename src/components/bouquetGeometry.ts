@@ -1,6 +1,7 @@
 import type { FlowerEntry, FlowerId, GreenId, VaseId } from '../types/bouquet'
 import { FLOWER_OPTIONS } from '../config/bouquetAssets'
-import { slotFor } from './slotCalculator'
+import { foliageAnchors } from './floristSvg'
+import { placement } from './slotCalculator'
 
 // Measured in the bundled 320 × 380 PNGs. Update these with replacement art.
 export const VASE_MOUTHS: Record<VaseId, { cx: number; cy: number; rx: number; ry: number }> = {
@@ -17,58 +18,95 @@ export const VASE_MOUTHS: Record<VaseId, { cx: number; cy: number; rx: number; r
 
 export const SCENE = { head: 184, headOverlap: 24, vaseWidth: 270, vaseHeight: 320, unit: 5 }
 
-export function greenGeometry(id: GreenId) {
-  // Native 480×460 images: measured stem roots, not the canvas center.
-  // Keep the native aspect ratio so H5 aspectFit and Canvas use identical bounds.
-  if (id === 'fern' || id === 'rosemary' || id === 'eucalyptus') {
-    const width = id === 'fern' ? 446 : id === 'eucalyptus' ? 414 : 448
-    const height = width * 460 / 480
-    const pivotX = (id === 'fern' ? 230 : id === 'eucalyptus' ? 249 : 244) / 480 * width
-    const pivotY = (id === 'fern' ? 416 : id === 'eucalyptus' ? 422 : 417) / 460 * height
-    return { width, height, left: -pivotX, top: -pivotY, pivotX, pivotY, rotate: id === 'fern' ? 3 : id === 'eucalyptus' ? -9 : -3 }
+// Branches keep their painted cut point at the origin. The airy, broad sprays
+// spread further sideways than the upright conifer and fern.
+export function greenGeometry(id: GreenId, vessel: VaseId = 'pinkRound') {
+  const item = foliageAnchors[id === 'none' ? 'eucalyptus' : id]
+  const { x, y, w, h } = item
+  const layouts: Record<GreenId, [number, number, number]> = {
+    none: [0, 0, 0], dustyMiller: [580, 436, -7], fountainGrass: [637, 455, 5],
+    solidago: [615, 444, -5], leatherleaf: [594, 445, 3], gardenia: [559, 422, -9],
+    eucalyptus: [615, 492, 9], fern: [512, 512 * 460 / 480, 4], rosemary: [528, 528 * 460 / 480, -4]
   }
-  const layouts = {
-    none: [520, 0], dustyMiller: [432, -3], fountainGrass: [480, 3],
-    solidago: [462, -3], leatherleaf: [438, 3], gardenia: [424, -4]
-  }
-  const [width, rotate] = layouts[id]
-  const height = width
-  const belowMouth = height * .05
-  return { width, height, left: -width / 2, top: belowMouth - height, pivotX: width / 2, pivotY: height - belowMouth, rotate }
-
+  const [baseWidth, baseHeight, rotate] = layouts[id]
+  const width = baseWidth * (vessel === 'blueBowl' ? 1.09 : vessel === 'tallSlender' ? .86 : vessel === 'none' ? .93 : 1)
+  const height = baseHeight * (vessel === 'blueBowl' ? .72 : vessel === 'none' ? .9 : 1)
+  const pivotX = x * width / w, pivotY = y * height / h
+  return { width, height, left: -pivotX, top: -pivotY, pivotX, pivotY, rotate }
 }
 
-const flowerLayouts = {
-  line: { width: 145, height: 448, lift: 0, layer: 0 },
-  airy: { width: 226, height: 352, lift: 28, layer: 1 },
-  spray: { width: 215, height: 400, lift: 58, layer: 2 },
-  single: { width: 210, height: 252, lift: 0, layer: 3 },
-  focal: { width: 202, height: 202, lift: 0, layer: 3 }
+const diameters: Partial<Record<FlowerId, number>> = {
+  peony: 219, ranunculus: 211, lily: 231, hydrangea: 233, tulip: 164,
+  daisy: 196, sunflower: 214, rose: 190,
+  anemone: 193, dahlia: 222,
+  rosePink: 227, roseChampagne: 227, carnationPink: 212, carnationChampagne: 213, carnationRed: 205
 }
 
-/** Shared by stage and poster: a sprig is one choice, regardless of blossom count. */
-export function flowerGeometry(id: FlowerId, index: number, count: number) {
-  const slot = slotFor(index, count)
+// Side views, half-open blooms and buds in a compact alternate-pose atlas.
+// The first occurrence retains the flower from the catalogue.
+const poses: Partial<Record<FlowerId, number[]>> = {
+  peony: [-1, 1, 0, -1, 2, 1, 0, 2, 1, -1, 1, 0],
+  rose: [-1, 5, -1, -1, 5], daisy: [-1, 3, -1, 3, 3], ranunculus: [-1, 4, 4, -1]
+}
+
+export function flowerGeometry(id: FlowerId, index: number, count: number, position = index,
+  vessel: VaseId = 'pinkRound', shape: 'main' | 'line' | 'fill' = 'main', repeat = 0) {
+  const slot = placement(position, count, vessel, shape)
   const option = FLOWER_OPTIONS.find(item => item.id === id)
   const form = option?.form
   const stemRoot = option?.stemRoot
-  const layout = flowerLayouts[form ?? 'focal']
-  const { height, layer } = layout
-  const imageScale = height / 624
-  const width = stemRoot ? 416 * imageScale : layout.width
-  const offsetX = stemRoot ? width / 2 - stemRoot[0] * imageScale : 0
-  const overlap = stemRoot ? height - stemRoot[1] * imageScale + 3 : form ? 12 : SCENE.headOverlap
-  const reach = slot.stemLength * SCENE.unit + SCENE.head - SCENE.headOverlap
-  const target = form === 'line' ? 500 : reach + layout.lift
-  const stemHeight = Math.max(58, Math.min(target, 482 / slot.scale) - height + overlap)
-  const rotate = form === 'line' ? slot.rotate * .88 : slot.rotate
-  return { ...slot, rotate, width, height, offsetX, overlap, stemHeight, layer }
+  const line = form === 'line'
+  const length = slot.stemLength * SCENE.unit
+  const rotate = stemRoot ? slot.rotate * (line && shape !== 'line' ? .85 : .97) : slot.rotate
+  const layer = line ? 0 : form === 'airy' ? 1 : stemRoot ? 2 : 3
+  const choices = poses[id]
+  const pose = choices ? choices[repeat % choices.length] : -1
+  let height = diameters[id] || 202
+  if (pose >= 0) height *= [.94, 1.01, .76, .94, .95, .8][pose]
+  if (stemRoot) height = Math.min(line ? 576 : 470, length * (line ? 1.29 : 1.12))
+  const width = stemRoot ? height * 416 / 624 : height
+  const offsetX = stemRoot ? width / 2 - stemRoot[0] * height / 624 : 0
+  const overlap = stemRoot ? height * (1 - stemRoot[1] / 624) : height * (id === 'tulip' || pose === 5 ? .21 : .37)
+  const rise = vessel === 'blueBowl' ? .7 : 1
+  const stemHeight = stemRoot ? Math.max(36, length + (line ? 156 : 110) * rise - height + overlap)
+    : Math.max(42, length - height / 2 + overlap)
+  const mirror = repeat > 0 && (rotate > 0 ? pose !== 3 : repeat % 2 === 0)
+  return { ...slot, rotate, width, height, offsetX, overlap, stemHeight, layer,
+    joint: option?.joint, rootY: stemRoot?.[1], pose, mirror, repeat }
 }
 
-export function arrangedFlowers(flowers: FlowerEntry[]) {
-  return flowers.map(entry => ({
-    entry, slot: flowerGeometry(entry.flowerId, entry.slotIndex, flowers.length)
-  })).sort((first, second) => first.slot.layer - second.slot.layer || first.entry.slotIndex - second.entry.slotIndex)
+export function arrangedFlowers(flowers: FlowerEntry[], vessel: VaseId = 'pinkRound') {
+  const count = flowers.length
+  const form = (entry: FlowerEntry) => FLOWER_OPTIONS.find(item => item.id === entry.flowerId)?.form
+  // Only the creator's first flowers compete for the high seat. Later
+  // contributions never reorder earlier blooms, even when a spire is added.
+  const first = flowers.slice(0, 3).filter(f => f.createdAt === flowers[0].createdAt)
+  const positions = first.map((_, i) => i)
+  const high = positions.slice().sort((a, b) => {
+    const reach = (i: number) => {
+      const s = placement(i, count, vessel)
+      return s.stemLength * s.scale * Math.cos(s.rotate * Math.PI / 180)
+    }
+    return reach(b) - reach(a)
+  })
+  const assigned = new Map<FlowerEntry, number>()
+  for (const kind of ['line', 'airy', 'spray']) {
+    for (const entry of first) {
+      if (form(entry) !== kind) continue
+      const pos = high.shift()!
+      positions.splice(positions.indexOf(pos), 1)
+      assigned.set(entry, pos)
+    }
+  }
+  const allLines = flowers.every(f => form(f) === 'line')
+  const seen = new Map<FlowerId, number>()
+  return flowers.map((entry, i) => {
+    const pos = assigned.get(entry) ?? (i >= first.length ? i : positions.shift()!)
+    const shape = allLines ? 'line' : i >= 3 && form(entry) ? 'fill' : 'main'
+    const repeat = seen.get(entry.flowerId) || 0
+    seen.set(entry.flowerId, repeat + 1)
+    return { entry, slot: flowerGeometry(entry.flowerId, entry.slotIndex, count, pos, vessel, shape, repeat) }
+  }).sort((a, b) => a.slot.layer - b.slot.layer || b.slot.stemLength * b.slot.scale - a.slot.stemLength * a.slot.scale)
 }
 
 export function vaseGeometry(id: VaseId) {
@@ -99,10 +137,3 @@ export function vaseGeometry(id: VaseId) {
 
 export const stemBend = (seed: number, height: number) =>
   [24, -28, 20, -18, 27, -22][seed % 6] * Math.min(1, height / 270)
-
-/** A gently curved stem with a fine highlight, shared by DOM and poster. */
-export function paintedStemSvg(height: number, seed: number) {
-  const bend = stemBend(seed, height)
-  const topBend = bend * Math.min(1, (height - 58) / 100)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="${height}" viewBox="0 0 72 ${height}"><defs><linearGradient id="stem"><stop stop-color="#526d43"/><stop offset=".5" stop-color="#a4b184"/><stop offset="1" stop-color="#71865c"/></linearGradient></defs><path d="M36 0 C${36 + topBend} ${height * .34},${36 + bend * .35} ${height * .68},36 ${height}" fill="none" stroke="url(#stem)" stroke-width="5" stroke-linecap="round"/><path d="M35 2 C${35 + topBend} ${height * .34},${35 + bend * .35} ${height * .68},35 ${height}" fill="none" stroke="#d5d9b2" stroke-width=".8" opacity=".6"/></svg>`
-}

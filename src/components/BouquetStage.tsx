@@ -1,104 +1,155 @@
-import { useLayoutEffect, useRef } from 'react'
-import { Image, Text, View } from '@tarojs/components'
-import Taro from '@tarojs/taro'
-import { moodById } from '../config/bouquetAssets'
-import type { FlowerEntry, GreenId, MoodId, VaseId } from '../types/bouquet'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import paper from '../assets/paper.jpg'
+import { flowerName, moodById } from '../config/bouquetAssets'
+import type { FlowerEntry } from '../types/bouquet'
+import { paintBouquet } from './bouquetScene'
+import type { StillLife } from './bouquetScene'
 import BlessingBubble from './BlessingBubble'
-import { FlowerArt, GreenArt, VaseArt } from './WatercolorArt'
-import { arrangedFlowers, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
-import { submergedStemsSvg } from './glassStems'
-import { MOOD_CIRCLES, MOOD_PETALS, petalSvg } from './moodDecorations'
-import { svgDataUri } from './watercolorSvg'
+import { Icon } from './Icon'
 
 interface Props {
-  flowers: FlowerEntry[]
-  vaseId: VaseId
-  greenId: GreenId
-  moodId: MoodId
-  activeFlowerId?: string
-  newestFlowerId?: string
-  immersive?: boolean
-  compact?: boolean
-  previewHeight?: number
-  onFlowerTap: (entry: FlowerEntry) => void
-  onCloseBubble: () => void
+  design: StillLife
+  active?: FlowerEntry
+  onFlower?: (entry?: FlowerEntry) => void
+  onExpand?: () => void
+  onInspire?: () => void
+  onUndo?: () => void
+  line?: string
+  miniature?: boolean
 }
 
-const UNIT = 5
-const FLOWER_LAYER_HALF_WIDTH = 300
+type Target = { id: string; x: number; y: number; size: number }
+type Zone = Target & { diameter: number; clipPath?: string }
 
-export default function BouquetStage(props: Props) {
-  const stageRef = useRef<HTMLDivElement>(null)
+// Divide overlapping tap circles in proportion to the two flower sizes.
+// Each centre stays tappable regardless of the draw order, even among
+// twelve overlapping sprays.
+function flowerZones(points: Target[]): Zone[] {
+  const radius = (point: Target) => Math.max(22, point.size * .37)
+  return points.map(point => {
+    const r = radius(point)
+    let corners = [[-r, -r], [r, -r], [r, r], [-r, r]]
+    let clipped = false
+    for (const other of points) {
+      const dx = other.x - point.x, dy = other.y - point.y
+      const d = dx * dx + dy * dy
+      const span = r + radius(other)
+      if (!d || d >= span * span) continue
+      const offset = ([x, y]: number[]) => x * dx + y * dy - d * r / span
+      const next: number[][] = []
+      for (let i = 0; i < corners.length; i++) {
+        const a = corners[i], b = corners[(i + 1) % corners.length]
+        const u = offset(a), v = offset(b)
+        if (u <= 0) next.push(a)
+        if ((u > 0) !== (v > 0)) {
+          const t = u / (u - v)
+          next.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+        }
+      }
+      corners = next
+      clipped = true
+    }
+    const css = (v: number) => (50 + v * 50 / r).toFixed(3) + '%'
+    const polygon = clipped ? 'polygon(' + corners.map(([x, y]) => css(x) + ' ' + css(y)).join(',') + ')' : undefined
+    return { ...point, diameter: r * 2, clipPath: polygon }
+  })
+}
+
+export default function BouquetStage({ design, active, onFlower, onExpand, onInspire, onUndo, line, miniature }: Props) {
+  const holder = useRef<HTMLDivElement>(null)
+  const [hits, setHits] = useState<Zone[]>([])
+  const [error, setError] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const { vaseId, greenId, flowers, moodId } = design
+  const mood = moodById(moodId)
+  // Names and messages don't affect the painting. In particular, typing a long
+  // wish should never restart an animation or spin up another export canvas.
+  const key = [vaseId, greenId, moodId, ...flowers.map(entry => entry.id + entry.flowerId)].join('/')
   useLayoutEffect(() => {
-    const fit = () => {
-      const stage = stageRef.current
-      if (!stage) return
-      const mouth = stage.querySelector<HTMLElement>('.stage__mouth')
-      const vase = stage.querySelector<HTMLElement>('.stage__vase')
-      if (!mouth || !vase) return
-      if (window.innerWidth >= 900) { mouth.style.transform = ''; mouth.style.bottom = ''; return }
-      const unit = parseFloat(getComputedStyle(vase).width) / 270
-      if (!unit) return
-      const top = props.previewHeight === undefined ? 45 : 12 + 33 * Math.max(0, Math.min(1, (props.previewHeight - 205) / 95))
-      const bottom = 16
-      const scale = Math.min((stage.clientHeight - top - bottom) / (850 * unit), (stage.clientWidth - 28) / (760 * unit))
-      mouth.style.transform = `scale(${scale})`
-      mouth.style.bottom = `${bottom + 270 * unit * scale}px`
+    const mount = holder.current
+    if (!mount) return
+    let seq = 0
+    let width = 0, height = 0
+    let loaded = !!mount.firstChild
+    let scheduled = 0
+    const draw = () => {
+      const w = mount.clientWidth, h = mount.clientHeight
+      if (!w || !h || (w === width && h === height)) return
+      width = w
+      height = h
+      const current = ++seq
+      const canvas = document.createElement('canvas')
+      const scale = Math.min(miniature ? 1.5 : Math.max(2, window.devicePixelRatio || 1), 3, 1520 / Math.max(w, h))
+      canvas.width = Math.round(w * scale)
+      canvas.height = Math.round(h * scale)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return setError(true)
+      ctx.scale(scale, scale)
+      const pad = miniature ? 3 : Math.max(6, h * .023)
+      paintBouquet(ctx, design, { x: pad, y: pad, width: w - pad * 2, height: h - pad * 2 })
+        .then(points => {
+          if (seq !== current) return
+          // Atomically swap the finished frame. Keep the last arrangement on
+          // screen while new bitmaps are being decoded.
+          if (!loaded && !miniature) canvas.className = 'stage__arrive'
+          if (mount.firstChild) mount.replaceChild(canvas, mount.firstChild)
+          else mount.appendChild(canvas)
+          loaded = true
+          if (!miniature) setHits(flowerZones(points))
+          setError(false)
+        }).catch(() => { if (seq === current) setError(true) })
     }
-    fit()
-    // Taro custom elements and responsive rem styles may finish after React layout.
-    let frame = requestAnimationFrame(() => { fit(); frame = requestAnimationFrame(fit) })
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : undefined
-    if (stageRef.current) {
-      observer?.observe(stageRef.current)
-      const vase = stageRef.current.querySelector('.stage__vase')
-      if (vase) observer?.observe(vase)
+    const update = () => { cancelAnimationFrame(scheduled); scheduled = requestAnimationFrame(draw) }
+    // Defer invisible thumbnails in a full flower album. A tiny gallery
+    // shouldn't require twenty full scene decodes before it can be used.
+    const lazy = miniature && typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(entries => {
+        if (!entries.some(item => item.isIntersecting)) return
+        lazy?.disconnect()
+        draw()
+      }, { rootMargin: '160px' }) : undefined
+    if (lazy) lazy.observe(mount)
+    else { draw(); update() }
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : undefined
+    if (!lazy) observer?.observe(mount)
+    window.addEventListener('resize', update)
+    return () => {
+      seq++
+      cancelAnimationFrame(scheduled)
+      lazy?.disconnect()
+      observer?.disconnect()
+      window.removeEventListener('resize', update)
     }
-    window.addEventListener('resize', fit)
-    return () => { cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener('resize', fit) }
-  }, [props.compact, props.immersive, props.previewHeight])
-  const mood = moodById(props.moodId)
-  const active = props.flowers.find(item => item.id === props.activeFlowerId)
-  const vase = vaseGeometry(props.vaseId)
-  const vaseStyle = { left: Taro.pxTransform(vase.left), top: Taro.pxTransform(vase.top) }
-  const submerged = submergedStemsSvg(props.vaseId, props.flowers, props.greenId)
-  const green = greenGeometry(props.greenId)
-  return (
-    <View ref={stageRef} className={`stage ${props.immersive ? 'stage--immersive' : ''}`} style={{ color: mood.ink }}>
-      <View className='stage__bg' style={{ background: `linear-gradient(180deg, ${mood.top}, ${mood.bottom})` }}>
-        <View className='stage__halo' />
-        <View key={props.moodId} className='stage__decorations' aria-hidden='true'>
-          {MOOD_CIRCLES.map((dot, index) => <View key={`circle-${index}`} className='stage__mood-circle' style={{ left: `${dot.x}%`, top: `${dot.y}%`, width: `${dot.size}%`, paddingTop: `${dot.size}%`, background: mood.glow[dot.color], opacity: dot.opacity }} />)}
-          {MOOD_PETALS.map((petal, index) => <View key={`petal-${index}`} className='stage__mood-petal' style={{ left: `${petal.x}%`, top: `${petal.y}%`, width: `${petal.size}%`, paddingTop: `${petal.size * 32 / 24}%`, transform: `translate(-50%, -50%) rotate(${petal.rotate}deg)` }}><Image className='stage__petal-art' src={svgDataUri(petalSvg(mood.petal))} mode='aspectFit' style={{ animationDelay: `${index * -.8}s` }} /></View>)}
-        </View>
-      </View>
-      <View className='stage__caption'><Text className='stage__caption-title'>{props.immersive ? '一束花，一份心意' : '今天，也为自己开一朵花'}</Text></View>
-      <View className='stage__mouth'>
-        {props.vaseId !== 'none' && <View className='stage__ground-shadow' style={{ left: Taro.pxTransform(vase.shadow.x - vase.shadow.width / 2), top: Taro.pxTransform(vase.shadow.y - vase.shadow.height / 2), width: Taro.pxTransform(vase.shadow.width), height: Taro.pxTransform(vase.shadow.height) }} />}
-        <View className='stage__vase stage__vase--back' style={vaseStyle}><VaseArt id={props.vaseId} className='stage__vase-art' /></View>
-        <View className='stage__greens' style={{ left: Taro.pxTransform(green.left), top: Taro.pxTransform(green.top), bottom: 'auto', width: Taro.pxTransform(green.width), height: Taro.pxTransform(green.height), transformOrigin: `${Taro.pxTransform(green.pivotX)} ${Taro.pxTransform(green.pivotY)}`, transform: `rotate(${green.rotate}deg)` }}><GreenArt id={props.greenId} className='stage__green-art' /></View>
-        <View className='stage__flowers'>
-          {arrangedFlowers(props.flowers).map(({ entry, slot }) => {
-            return (
-              <View
-                key={entry.id}
-                className={`stem-flower ${entry.id === props.newestFlowerId ? 'stem-flower--new' : ''}`}
-                style={{ left: Taro.pxTransform(FLOWER_LAYER_HALF_WIDTH + slot.x * UNIT), bottom: Taro.pxTransform(-slot.y * UNIT), transform: `translateX(-50%) rotate(${slot.rotate}deg) scale(${slot.scale})` }}
-                onClick={() => props.onFlowerTap(entry)}
-              >
-                <View className='stem-flower__sway' style={{ animationDelay: `${entry.slotIndex * -0.37}s` }}>
-                  <FlowerArt id={entry.flowerId} className='stem-flower__head' style={{ left: Taro.pxTransform(slot.offsetX), width: Taro.pxTransform(slot.width), height: Taro.pxTransform(slot.height), marginBottom: Taro.pxTransform(-slot.overlap) }} />
-                  <Image className='stem-flower__stem' src={svgDataUri(paintedStemSvg(slot.stemHeight, entry.slotIndex))} style={{ width: Taro.pxTransform(72), height: Taro.pxTransform(slot.stemHeight) }} mode='scaleToFill' />
-                </View>
-              </View>
-            )
-          })}
-        </View>
-        {submerged && <Image className='stage__vase stage__vase--stems' style={vaseStyle} src={svgDataUri(submerged)} mode='scaleToFill' />}
-        <View className='stage__vase' style={{ ...vaseStyle, clipPath: vase.clip, WebkitClipPath: vase.clip }}><VaseArt id={props.vaseId} className='stage__vase-art' /></View>
-      </View>
-      {active && <View className='stage__bubble'><BlessingBubble entry={active} onClose={props.onCloseBubble} /></View>}
-      {!props.flowers.length && <Text className='stage__empty'>挑一朵花，花束就从这里开始</Text>}
-    </View>
-  )
+  }, [key, retry, miniature])
+
+  return <div className={`stage stage--${moodId}${miniature ? ' stage--mini' : ''}`} style={{
+    color: mood.ink, background: `radial-gradient(ellipse at 40% 43%, ${mood.top} 15%, ${mood.bottom} 75%, ${mood.swatch} 140%)`
+  }}>
+    <div className='stage__paper' aria-hidden='true' style={{ backgroundImage: `url("${paper}")` }} />
+    <div className='stage__painting'>
+      <div className='stage__canvas' ref={holder} role='img' aria-label={flowers.map(f => flowerName(f.flowerId)).join('、') || '等待插花'} />
+      {onFlower && hits.map(hit => {
+        const entry = flowers.find(item => hit.id === item.id)
+        if (!entry) return null
+        const rect = { left: hit.x, top: hit.y, width: hit.diameter, height: hit.diameter }
+        return <Fragment key={entry.id}>
+          <button className='stage__target' aria-pressed={active?.id === entry.id}
+            aria-label={`查看${entry.contributorName}的${flowerName(entry.flowerId)}`}
+            onClick={() => onFlower(active?.id === entry.id ? undefined : entry)}
+            style={{ ...rect, clipPath: hit.clipPath, WebkitClipPath: hit.clipPath }} />
+          <span aria-hidden='true' className='stage__halo' style={rect}/>
+        </Fragment>
+      })}
+    </div>
+    {!miniature && !flowers.length && <span className='stage__empty'>选一枝花，开始搭配</span>}
+    {active && onFlower ? <div className='stage__bubble'><BlessingBubble entry={active} onClose={() => onFlower()} /></div>
+      : line && <div className='stage__verse'><span>{line}</span></div>}
+    {onInspire && <div className='stage__tools'>
+      <button className='studio-tool inspire' onClick={onInspire}><Icon name='shuffle' size={17}/>换一束</button>
+      {onUndo && <button className='studio-tool' aria-label='撤销上次搭配' onClick={onUndo}><Icon name='undo' size={18}/></button>}
+    </div>}
+    {onExpand && <button className='studio-tool stage__expand' aria-label='放大花束' onClick={onExpand}><Icon name='expand'/></button>}
+    {error && !miniature && <button className='stage__retry' onClick={() => setRetry(n => n + 1)}>图片加载失败，点此重试</button>}
+  </div>
 }
+

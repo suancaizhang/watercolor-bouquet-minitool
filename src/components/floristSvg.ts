@@ -1,4 +1,4 @@
-import type { FlowerId, GreenId, VaseId } from '../types/bouquet'
+import type { FlowerId, GreenId } from '../types/bouquet'
 
 // Original, deterministic botanical vectors. No network, raster filter or random redraw.
 const svg = (body: string, viewBox = '0 0 200 240') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${body}</svg>`
@@ -99,39 +99,31 @@ export function floristFlowerSvg(id: FlowerId): string | undefined {
   return svg(body)
 }
 
-type Bottle = { body: string; cx: number; cy: number; rx: number; ry: number; water: number; bottom: number }
-export const GLASS_BOTTLES: Partial<Record<VaseId, Bottle>> = {
-  glassCylinder: { body: 'M87 54L87 325Q160 348 233 325L233 54Z', cx: 160, cy: 54, rx: 73, ry: 13, water: 204, bottom: 325 },
-  glassWaist: { body: 'M93 64C98 115 128 142 113 189L73 314Q73 342 160 342T247 314L207 189C192 142 222 115 227 64Z', cx: 160, cy: 64, rx: 67, ry: 13, water: 218, bottom: 333 },
-  glassFlared: { body: 'M48 74C66 129 96 167 104 203L113 321Q160 340 207 321L216 203C224 167 254 129 272 74Z', cx: 160, cy: 74, rx: 112, ry: 19, water: 207, bottom: 321 },
-  tallSlender: { body: 'M119 33L111 330Q160 348 209 330L201 33Z', cx: 160, cy: 33, rx: 41, ry: 10, water: 208, bottom: 330 }
-}
-
-export function floristVaseSvg(id: VaseId): string | undefined {
-  const bottle = GLASS_BOTTLES[id]
-  if (!bottle) return undefined
-  const { body, cx, cy, rx, ry, water, bottom } = bottle
-  return svg(`<defs><linearGradient id="glass"><stop stop-color="#a3bec2" stop-opacity=".28"/><stop offset=".23" stop-color="#faffff" stop-opacity=".04"/><stop offset=".68" stop-color="#faffff" stop-opacity=".04"/><stop offset="1" stop-color="#89aaaf" stop-opacity=".22"/></linearGradient><linearGradient id="water" x2="0" y2="1"><stop stop-color="#b3d5d5" stop-opacity=".12"/><stop offset="1" stop-color="#a1c3c6" stop-opacity=".3"/></linearGradient><clipPath id="inside"><path d="${body}"/></clipPath></defs><ellipse cx="160" cy="${bottom + 16}" rx="${rx * .8}" ry="8" fill="#809b9d" opacity=".1"/><path d="${body}" fill="url(#glass)" stroke="#77979c" stroke-width="2.6" stroke-opacity=".86"/><g clip-path="url(#inside)"><path d="M20 ${water}Q160 ${water + 18} 300 ${water}V360H20Z" fill="url(#water)"/><path d="M30 ${water}Q160 ${water + 18} 290 ${water}" fill="none" stroke="#7e9fa5" stroke-width="1.8" opacity=".8"/><path d="M${cx - rx + 15} ${cy + 28}Q${cx - rx + 24} 178 ${cx - rx + 24} ${bottom - 18}" fill="none" stroke="#fff" stroke-width="7" stroke-opacity=".65"/><path d="M${cx + rx - 12} ${cy + 23}L${cx + rx - 18} ${bottom - 10}" fill="none" stroke="#fff" stroke-width="2.4" stroke-opacity=".55"/></g><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#e9f5f2" fill-opacity=".1" stroke="#77979c" stroke-opacity=".86" stroke-width="2.6"/><path d="M${cx - rx + 5} ${cy + 2}Q${cx} ${cy + ry * 1.8} ${cx + rx - 5} ${cy + 2}" stroke="#fff" stroke-width="2.5" opacity=".75" fill="none"/>`, '0 0 320 380')
-}
+export { GLASS_BOTTLES, floristVaseSvg } from './glassArt'
 
 export function foliageBranches(id: GreenId) {
   const branches = [[55, 108, 155, 235], [329, 85, 253, 186], [28, 224, 119, 295], [371, 211, 294, 293], [142, 52, 206, 174]]
   return (id === 'leatherleaf' ? branches.slice(0,4) : branches).map(b => id === 'gardenia' || id === 'dustyMiller' ? [b[0], b[1] + 40, b[2], b[3]] : id === 'solidago' ? [b[0], b[1] + (b[1] < 150 ? 60 : 18), b[2], b[3] + 24] : b)
 }
 
+// Native cut points, shared by the upright branch and its underwater continuation.
+export const foliageAnchors = {
+  dustyMiller: anchor(259, 493, 7),
+  fountainGrass: anchor(257, 492, 5),
+  solidago: anchor(435, 852, 10, 887, 887),
+  leatherleaf: anchor(249, 489, 6),
+  gardenia: anchor(242, 489, 6),
+  eucalyptus: anchor(477, 850, 13, 887, 887),
+  fern: anchor(230, 415, 6, 480, 460),
+  rosemary: anchor(244, 416, 6, 480, 460)
+}
+function anchor(x: number, y: number, thickness: number, w = 512, h = 512) {
+  return { x, y, thickness, w, h }
+}
 export function foliageStemRoots(id: GreenId) {
   if (id === 'none') return []
-  // Measured terminal stem centers and directions in the bundled 480×460 rasters.
-  const raster = {
-    eucalyptus: [[245.5, 420, .08, 2.5], [253.5, 420, -.05, 2.5]],
-    fern: [[227.5, 415, .17, 3], [232.5, 416, -.2, 3]],
-    rosemary: [[242, 416, .2, 3], [246.5, 417, -.22, 3]]
-  }
-  if (id === 'eucalyptus' || id === 'fern' || id === 'rosemary') return raster[id].map(([x,y,slope,width]) => ({ x, y, slope, width, sourceWidth: 480, sourceHeight: 460 }))
-  const controls = id === 'fountainGrass'
-    ? [...Array.from({length: 13}, (_,i) => [i%2 === 0 ? 115-i*2 : 282+i*2, 125+i*6]), [85,185], [311,185], [104,185], [301,185]]
-    : foliageBranches(id).map(b => [b[2], b[3]])
-  return controls.map(([cx,cy]) => ({ x: 200, y: 380, slope: (200-cx)/(380-cy), width: id === 'solidago' ? 1.6 : id === 'fountainGrass' ? 1.8 : 2, sourceWidth: 400, sourceHeight: 400 }))
+  const { x, y, w, h, thickness } = foliageAnchors[id]
+  return [{ x, y, slope: 0, width: thickness, sourceWidth: w, sourceHeight: h }]
 }
 
 /** Open, asymmetric sprays: all branches converge at (200, 380). */

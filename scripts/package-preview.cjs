@@ -1,0 +1,31 @@
+// Make a portable, double-clickable preview from the SAME compiled entry.
+// No server, network, browser extension, or npm install required by the viewer.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const withPreview = require('./preview-markup.cjs')
+const root = path.resolve(__dirname, '..')
+const dist = path.join(root, 'dist')
+const read = name => fs.readFileSync(path.join(dist, name), 'utf8')
+const output = path.join(root, 'release', '花间小笺-离线试玩.html')
+const mime = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' }
+const assets = new Set()
+const sdk = fs.readFileSync(path.join(__dirname, 'preview-browser-sdk.js'), 'utf8')
+const css = read('css/app.css')
+const entry = read('js/app.js').replace(/[\w$]+\.p\s*\+\s*["'](static\/images\/[\w/-]+\.(webp|png|jpg))["']/g, (_, file, ext) => {
+  assets.add(file)
+  return JSON.stringify('data:' + mime[ext] + ';base64,' + fs.readFileSync(path.join(dist, file)).toString('base64'))
+})
+assert(!entry.includes('static/images/'), 'An asset reference was not inlined')
+const inventory = fs.readdirSync(path.join(dist, 'static/images'), { recursive: true, withFileTypes: true })
+assert(assets.size > 30 && assets.size === inventory.filter(entry => entry.isFile()).length)
+assert(!/<\/script/i.test(entry + sdk) && !/<\/style/i.test(css), 'Unsafe inline text')
+const html = withPreview(read('index.html'), '<script>' + sdk + '</script>')
+  .replace(/<link [^>]*href="\.\/css\/app.css"[^>]*>/, () => '<style>' + css + '</style>')
+  .replace(/<script [^>]*src="\.\/js\/app.js"[^>]*><\/script>/, '')
+  .replace('</body>', () => '<script>' + entry + '</script></body>')
+assert(!/src="\.\/js\/|href="\.\/css\//.test(html) && html.includes(css) && html.includes(entry))
+fs.mkdirSync(path.dirname(output), { recursive: true })
+fs.writeFileSync(output, html)
+console.log('Created ' + output + ' (' + assets.size + ' embedded pictures, ' + Buffer.byteLength(html) + ' bytes)')
+

@@ -89,12 +89,14 @@ async function main() {
     assert.equal(style['box-sizing'], 'border-box')
   }
   tabDom.window.close()
-  for (const kind of ['primary', 'secondary']) {
+  assert.match(css, /\.stage__canvas canvas[,{]/, 'Native canvas sizing must survive H5 compilation')
+  assert.match(css, /\.signature input[,{]/, 'Native input sizing must survive H5 compilation')
+  for (const tag of ['button', 'taro-button-core']) for (const kind of ['primary', 'secondary']) {
     for (const state of ['normal', 'disabled', 'pressed']) {
       const disabled = state === 'disabled'
       // Load the framework stylesheet last, matching late custom-element injection.
-      const dom = new JSDOM(`<div class="page"><taro-button-core class="${kind}-button ${state === 'pressed' ? 'is-pressed' : ''}" ${disabled ? 'disabled' : ''}><span class="action-label">保存 3:4 笔记配图</span></taro-button-core></div>`)
-      const button = dom.window.document.querySelector('taro-button-core')
+      const dom = new JSDOM(`<div class="page"><${tag} class="${kind}-button ${state === 'pressed' ? 'is-pressed' : ''}" ${disabled ? 'disabled' : ''}><span class="action-label">保存图片</span></${tag}></div>`)
+      const button = dom.window.document.querySelector(tag)
       const styles = (css + '\n' + taroCss).replace(/:active/g, '.is-pressed')
       const style = cascade(button, styles)
       const label = cascade(button.firstElementChild, styles)
@@ -103,7 +105,7 @@ async function main() {
       assert.ok(contrast >= 4.5, `${kind}, disabled=${disabled}: contrast ${contrast}`)
       assert.equal(style.display, 'flex')
       assert.equal(style.height, 'auto')
-      report.buttons.push({ kind, state, color: label.color || style.color, background: style['background-color'], contrast: +contrast.toFixed(2) })
+      report.buttons.push({ tag, kind, state, color: label.color || style.color, background: style['background-color'], contrast: +contrast.toFixed(2) })
       dom.window.close()
     }
   }

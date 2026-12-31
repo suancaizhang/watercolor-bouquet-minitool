@@ -1,48 +1,120 @@
-import { flowerName, MOOD_OPTIONS, FLOWER_OPTIONS, GREEN_OPTIONS, VASE_OPTIONS, moodById } from '../config/bouquetAssets'
+import { flowerName, moodById } from '../config/bouquetAssets'
 import type { Bouquet } from '../types/bouquet'
-import { flowerSvg, greenSvg, svgDataUri, vaseSvg } from './watercolorSvg'
-import { arrangedFlowers, greenGeometry, paintedStemSvg, vaseGeometry } from './bouquetGeometry'
-import { submergedStemsSvg } from './glassStems'
-
-import { paintArtNouveauFrame } from './artNouveauPoster'
+import { paintBouquet } from './bouquetScene'
+import { finishPaper, paintWash } from './artNouveauPoster'
 
 const WIDTH = 1080
 const HEIGHT = 1440
+const TEXT_WIDTH = 812
+const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"'
+const TITLE = '"Songti SC", STSong, SimSun, "Noto Serif CJK SC", ' + EMOJI + ', serif'
+const LETTER = '"Kaiti SC", STKaiti, KaiTi, ' + TITLE
+const FINE = '"PingFang SC", "Microsoft YaHei", ' + EMOJI + ', sans-serif'
 
-function loadImage(src: string) {
-  // Give SVG sprites enough pixels when Canvas decodes them before drawing at poster size.
-  if (src.startsWith('data:image/svg+xml;charset=utf-8,')) {
-    const source = decodeURIComponent(src.slice(src.indexOf(',') + 1))
-    const view = source.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)
-    if (view && !/<svg[^>]*\swidth=/.test(source)) src = svgDataUri(source.replace('<svg ', `<svg width="${Number(view[1]) * 3}" height="${Number(view[2]) * 3}" `))
+type Paper = CanvasRenderingContext2D
+
+function centeredText(ctx: Paper, text: string, y: number, size: number, face: string, tracking = 0) {
+  // Keep native shaping for scripts that depend on ligatures, kerning or joiners.
+  if (!/^[\u3400-\u9fff]+$/.test(text)) tracking = 0
+  const maxWidth = face === TITLE ? 780 : TEXT_WIDTH
+  const letters = Array.from(text)
+  const spacing = (letters.length - 1) * tracking
+  ctx.font = size + 'px ' + face
+  const width = ctx.measureText(text).width + spacing
+  if (width > maxWidth) {
+    size *= maxWidth / width
+    tracking *= maxWidth / width
+    ctx.font = size + 'px ' + face
   }
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image()
-    const cleanup = () => { clearTimeout(timer); image.onload = null; image.onerror = null }
-    const timer = setTimeout(() => { cleanup(); reject(new Error('海报素材加载超时，请重试')) }, 10000)
-    image.onload = () => { cleanup(); resolve(image) }
-    image.onerror = () => { cleanup(); reject(new Error('海报素材加载失败')) }
-    image.src = src
-  })
+  if (!tracking) {
+    // A Chinese full stop carries half an em of empty space on its right.
+    const metrics = ctx.measureText(text)
+    const shift = (metrics.actualBoundingBoxLeft - metrics.actualBoundingBoxRight) / 2 || 0
+    return ctx.fillText(text, WIDTH / 2 + Math.max(-size * .4, Math.min(size * .4, shift)), y, maxWidth)
+  }
+  const advance = ctx.measureText(text).width / letters.length + tracking
+  letters.forEach((letter, i) => ctx.fillText(letter, WIDTH / 2 + (i - (letters.length - 1) / 2) * advance, y))
 }
 
-function resolveAsset(imageUrl: string | undefined, fallbackSvg: string) {
-  return imageUrl || svgDataUri(fallbackSvg)
-}
-
-function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
-  const lines: string[] = []
-  let line = ''
-  for (const char of Array.from(text)) {
-    if (ctx.measureText(line + char).width > maxWidth && line) {
-      lines.push(line)
-      line = char
-    } else {
-      line += char
+// Prefer complete words. Keep closing Chinese punctuation with the preceding
+// character, and never break a surrogate pair, variation selector or ZWJ sequence.
+function wrap(ctx: Paper, text: string): string[] {
+  if (ctx.measureText(text).width <= TEXT_WIDTH) return [text]
+  const words: string[] = []
+  for (const ch of Array.from(text)) {
+    const last = words[words.length - 1]
+    const code = ch.codePointAt(0)!
+    const group = last && (
+      (last.length < 8 && /[，。；：！？、,.!?;:）】》」”’…]/.test(ch)) ||
+      /[\u0300-\u036f\ufe00-\ufe0f\u200d]/.test(ch) || /[（【《「“‘\u200d]$/.test(last) ||
+      (code >= 0x1f3fb && code <= 0x1f3ff) ||
+      (/[a-z0-9\-']$/i.test(last) && /[a-z0-9\-']/i.test(ch) && last.length < 18)
+    )
+    if (group) words[words.length - 1] += ch
+    else words.push(ch)
+  }
+  // The optimum breaks minimise ragged lines, including one-character tails.
+  const prefix = [0]
+  words.forEach(word => prefix.push(prefix[prefix.length - 1] + ctx.measureText(word).width))
+  const costs = [0]
+  const previous: number[] = []
+  for (let i = 1; i <= words.length; i++) {
+    costs[i] = Infinity
+    for (let j = i - 1; j >= 0; j--) {
+      const width = prefix[i] - prefix[j]
+      if (width > TEXT_WIDTH && j < i - 1) break
+      const penalty = /[。！？,，、.?!]$/.test(words[j - 1] || '') ? 0 : 17000
+      const cost = costs[j] + (TEXT_WIDTH - width) ** 2 + penalty
+      if (cost < costs[i]) {
+        costs[i] = cost
+        previous[i] = j
+      }
     }
   }
-  if (line) lines.push(line)
-  return lines
+  const lines: string[] = []
+  for (let end = words.length; end > 0; end = previous[end]) {
+    lines.unshift(words.slice(previous[end], end).join('').trim())
+  }
+  return lines.filter(Boolean)
+}
+
+function note(ctx: Paper, text: string, maxSize: number) {
+  const clean = text.trim().replace(/[ \t]+/g, ' ')
+  const length = Array.from(clean).length
+  const size = Math.min(maxSize, length > 60 ? 31 : length > 32 ? 37 : length > 17 ? 42 : 47)
+  ctx.font = size + 'px ' + LETTER
+  // Preserve deliberate short line breaks, collapse blank lines in long messages.
+  const paragraphs = clean.split(/[\r\n]+/).filter(Boolean)
+  const lines = paragraphs.length <= 3
+    ? paragraphs.reduce<string[]>((all, paragraph) => all.concat(wrap(ctx, paragraph)), [])
+    : wrap(ctx, paragraphs.join(' '))
+  const step = Math.round(size * 1.45)
+  return { size, lines, step, height: lines.length * step }
+}
+
+function ornament(ctx: Paper, y: number, gold: string) {
+  ctx.save()
+  ctx.translate(WIDTH / 2, y)
+  ctx.lineWidth = 1.75
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = gold
+  ctx.fillStyle = gold
+  ctx.globalAlpha = .9
+  for (let i = 0; i < 2; i++) {
+    ctx.scale(-1, 1)
+    ctx.beginPath()
+    ctx.moveTo(83, 0)
+    ctx.quadraticCurveTo(26, -3, 0, 8)
+    ctx.bezierCurveTo(7, -4, 15, -7, 28, -7)
+    ctx.quadraticCurveTo(22, 1, 11, 4)
+    ctx.stroke()
+  }
+  ctx.beginPath()
+  ctx.moveTo(0, 8)
+  ctx.bezierCurveTo(-9, -3, -4, -8, 0, -14)
+  ctx.bezierCurveTo(4, -8, 9, -3, 0, 8)
+  ctx.fill()
+  ctx.restore()
 }
 
 export async function renderBouquetPoster(bouquet: Bouquet) {
@@ -52,123 +124,56 @@ export async function renderBouquetPoster(bouquet: Bouquet) {
   canvas.height = HEIGHT
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('当前环境不支持 Canvas 2D')
-  const mood = moodById(bouquet.moodId) || MOOD_OPTIONS[0]
-  const frame = paintArtNouveauFrame(ctx, bouquet.moodId)
+  const mood = moodById(bouquet.moodId)
+  paintWash(ctx, mood)
 
-  const vaseOption = VASE_OPTIONS.find(item => item.id === bouquet.vaseId)
-  const greenOption = GREEN_OPTIONS.find(item => item.id === bouquet.greenId)
-  const submergedSvg = submergedStemsSvg(bouquet.vaseId, bouquet.flowers, bouquet.greenId)
-  const arrangement = arrangedFlowers(bouquet.flowers)
-  const [vase, green, flowers, stems, submerged] = await Promise.all([
-    bouquet.vaseId === 'none' ? Promise.resolve(null) : loadImage(resolveAsset(vaseOption?.imageUrl, vaseSvg(bouquet.vaseId))),
-    bouquet.greenId === 'none' ? Promise.resolve(null) : loadImage(resolveAsset(greenOption?.imageUrl, greenSvg(bouquet.greenId))),
-    Promise.all(arrangement.map(({ entry }) => loadImage(resolveAsset(FLOWER_OPTIONS.find(option => option.id === entry.flowerId)?.imageUrl, flowerSvg(entry.flowerId))))),
-    Promise.all(arrangement.map(({ entry, slot }) => loadImage(svgDataUri(paintedStemSvg(slot.stemHeight, entry.slotIndex))))),
-    submergedSvg ? loadImage(svgDataUri(submergedSvg)) : Promise.resolve(null)
-  ])
+  // Reserve space before painting so the full dedication and most recent
+  // signed wish are never cropped, including on twelve-stem arrangements.
+  const last = bouquet.flowers.filter(item => item.blessing && item.blessing.trim()).pop()
+  const fromCreator = bouquet.dedication?.trim()
+  const heading = fromCreator || (!last ? mood.verse : '')
+  const primary = heading ? note(ctx, heading, last ? 42 : 47) : undefined
+  const additional = last && note(ctx, last.blessing, primary ? 40 : 44)
+  const both = !!primary && !!additional
+  const separator = both ? 39 : 0
+  const noteHeight = (primary?.height || 0) + (additional ? additional.height + 51 : 0) + separator
+  let y = (noteHeight > 150 ? 1342 : 1314) - noteHeight
 
-  const mouthX = WIDTH / 2
-  const mouthY = 840
-  const sceneScale = 1.25
-  const unit = 5
-  ctx.save()
-  ctx.translate(mouthX, mouthY)
-  ctx.scale(sceneScale, sceneScale)
-  const geometry = vaseGeometry(bouquet.vaseId)
-  if (vase) {
-    const shadow = geometry.shadow
-    ctx.save()
-    ctx.translate(shadow.x, shadow.y)
-    ctx.scale(shadow.width / 2, shadow.height / 2)
-    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    shade.addColorStop(0, 'rgba(91,68,61,.27)')
-    shade.addColorStop(.32, 'rgba(110,85,76,.16)')
-    shade.addColorStop(.55, 'rgba(125,100,89,.07)')
-    shade.addColorStop(.74, 'rgba(125,100,89,0)')
-    ctx.fillStyle = shade
-    ctx.fillRect(-1, -1, 2, 2)
-    ctx.restore()
-  }
-  const drawVase = () => { if (vase) ctx.drawImage(vase, geometry.left, geometry.top, geometry.width, geometry.height) }
-  drawVase()
-  const greenLayout = greenGeometry(bouquet.greenId)
-  if (green) {
-    ctx.save()
-    ctx.rotate(greenLayout.rotate * Math.PI / 180)
-    ctx.drawImage(green, greenLayout.left, greenLayout.top, greenLayout.width, greenLayout.height)
-    ctx.restore()
-  }
-  arrangement.forEach(({ slot }, index) => {
-    const stemHeight = slot.stemHeight
-    ctx.save()
-    ctx.translate(slot.x * unit, slot.y * unit)
-    ctx.rotate((slot.rotate * Math.PI) / 180)
-    ctx.scale(slot.scale, slot.scale)
-    ctx.drawImage(stems[index], -36, -stemHeight, 72, stemHeight)
-    ctx.drawImage(flowers[index], slot.offsetX - slot.width / 2, -stemHeight - slot.height + slot.overlap, slot.width, slot.height)
-    ctx.restore()
-  })
-  if (submerged) ctx.drawImage(submerged, geometry.left, geometry.top, geometry.width, geometry.height)
-  ctx.save()
-  ctx.beginPath()
-  geometry.front.forEach(([x, y], index) => {
-    const pointX = geometry.left + x * geometry.width
-    const pointY = geometry.top + y * geometry.height
-    if (index === 0) ctx.moveTo(pointX, pointY)
-    else ctx.lineTo(pointX, pointY)
-  })
-  ctx.closePath()
-  ctx.clip()
-  drawVase()
-  ctx.restore()
-  ctx.restore()
+  // Spend the vertical whitespace before shrinking the painting. On a
+  // two-message card the ornament moves between the two handwritten lines.
+  const artTop = noteHeight > 150 ? 224 : 252
+  const artBottom = y - (both ? 13 : 72)
+  await paintBouquet(ctx, bouquet, { x: 88, y: artTop, width: 904, height: artBottom - artTop })
+  const gold = finishPaper(ctx, mood)
 
+  const flowers = Array.from(new Set(bouquet.flowers.map(item => flowerName(item.flowerId))))
+  const description = flowers.length > 3
+    ? flowers.slice(0, 2).join('  ·  ') + ' 等 ' + flowers.length + ' 种花材'
+    : flowers.join('  ·  ')
   ctx.fillStyle = mood.ink
   ctx.textAlign = 'center'
-  ctx.font = '500 48px "Songti SC", SimSun, Georgia, serif'
-  const title = `${bouquet.creatorName} 的水彩花束`
-  let titleSize = 48
-  while (ctx.measureText(title).width > 820 && titleSize > 24) {
-    titleSize -= 2
-    ctx.font = `500 ${titleSize}px "Songti SC", SimSun, Georgia, serif`
-  }
-  ctx.fillText(title, WIDTH / 2, 164)
-  ctx.font = '25px "PingFang SC", "Microsoft YaHei", sans-serif'
-  ctx.globalAlpha = 0.85
-  const subtitle = `${bouquet.flowers.length} 枝花材 · ${Array.from(new Set(bouquet.flowers.map(item => flowerName(item.flowerId)))).slice(0, 4).join('、')}`
-  let subtitleSize = 25
-  while (ctx.measureText(subtitle).width > 810 && subtitleSize > 22) {
-    subtitleSize -= 2
-    ctx.font = `${subtitleSize}px "PingFang SC", "Microsoft YaHei", sans-serif`
-  }
-  ctx.fillText(subtitle, WIDTH / 2, 207)
+  ctx.textBaseline = 'middle'
+  centeredText(ctx, bouquet.creatorName.trim() + '的花束', 133, 64, TITLE, 5)
+  ctx.globalAlpha = .85
+  centeredText(ctx, description, noteHeight > 150 ? 192 : 201, 30, FINE)
   ctx.globalAlpha = 1
-  if (!bouquet.flowers.some(item => item.blessing)) {
-    ctx.font = '32px "Songti SC", SimSun, Georgia, serif'
-    ctx.fillText('把日常的小小心意，装进一束花里。', WIDTH / 2, 1302)
-  }
 
-  const wishes = bouquet.flowers.filter(item => item.blessing).slice(-3)
-  if (wishes.length) {
-    const boxY = 1238
-    ctx.fillStyle = bouquet.moodId === 'night' ? '#2b3747' : frame.paper
-    ctx.beginPath()
-    ctx.moveTo(110, boxY)
-    ctx.arcTo(970, boxY, 970, 1390, 34)
-    ctx.arcTo(970, 1390, 110, 1390, 34)
-    ctx.arcTo(110, 1390, 110, boxY, 34)
-    ctx.arcTo(110, boxY, 970, boxY, 34)
-    ctx.fill()
-    ctx.fillStyle = mood.ink
-    ctx.textAlign = 'left'
-    ctx.font = '28px "PingFang SC", "Microsoft YaHei", sans-serif'
-    let y = boxY + 48
-    wishes.forEach(item => {
-      const lines = wrapText(ctx, `${item.contributorName}：${item.blessing}`, 770)
-      const line = lines[0] + (lines.length > 1 ? '…' : '')
-      ctx.fillText(line, 140, y)
-      y += 42
+  if (!both) ornament(ctx, y - 36, gold)
+  const write = (message: ReturnType<typeof note>) => {
+    message.lines.forEach(line => {
+      centeredText(ctx, line, y + message.step / 2, message.size, LETTER)
+      y += message.step
     })
+  }
+  if (primary) write(primary)
+  if (additional && last) {
+    if (primary) {
+      ornament(ctx, y + separator / 2, gold)
+      y += separator
+    }
+    write(additional)
+    ctx.globalAlpha = .9
+    centeredText(ctx, '—  ' + last.contributorName.trim(), y + 26, 31, FINE)
   }
   return canvas.toDataURL('image/png')
 }

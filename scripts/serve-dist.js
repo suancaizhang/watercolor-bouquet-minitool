@@ -6,6 +6,8 @@ const root = path.resolve(__dirname, '..', 'dist')
 const port = Number(process.env.PORT || 5178)
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' }
 
+types['.jpg'] = 'image/jpeg'
+types['.webp'] = 'image/webp'
 http.createServer((request, response) => {
   let pathname = decodeURIComponent((request.url || '/').split('?')[0])
   if (pathname === '/') pathname = '/index.html'

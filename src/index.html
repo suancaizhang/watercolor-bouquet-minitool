@@ -2,25 +2,32 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="format-detection" content="telephone=no,address=no">
-  <title>水彩虚拟花束定制</title>
+  <title>花间小笺 · 水彩花束</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dc8792' d='M16 9C8-3 24-3 16 9C30-2 39 17 23 16C36 27 15 35 16 22C13 36-3 25 9 16C-6 16 3 0 16 9Z'/%3E%3Ccircle cx='16' cy='15' r='5' fill='%23f6c267'/%3E%3C/svg%3E">
   <style>
-    body{margin:0;background:#fff8fb;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-    .boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#7d4661;background:linear-gradient(180deg,#fff9fc,#ffeaf3)}
-    .boot-bloom{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 42% 38%,#fff 0 12%,#ffc3d8 13% 45%,#e8789f 46% 70%,transparent 71%);box-shadow:-42px 46px 0 -22px #9fbca3,42px 46px 0 -22px #9fbca3}
-    .boot-title{margin-top:28px;font-size:20px;font-weight:700}
-    .boot-text{margin-top:8px;font-size:14px;opacity:.7}
+    body{margin:0;background:#fbf7f0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+    .boot{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#633839;background:radial-gradient(ellipse,#fffaf2,#f7e8de)}
+    .boot-title{margin:12px 0;font:600 26px "Songti SC",SimSun,serif;letter-spacing:4px}
+    .boot-text{font-size:14px;line-height:1.8;color:#725951}
+    .boot-retry{position:absolute;bottom:12%;font-size:13px;animation:reveal 7s both}
+    @keyframes reveal{0%,80%{opacity:0}100%{opacity:1}}
     #app:not(:empty)+.boot{display:none}
   </style>
 </head>
 <body>
   <div id="app"></div>
-  <div class="boot" aria-live="polite">
-    <div class="boot-bloom"></div>
-    <div class="boot-title">水彩花束正在铺纸</div>
-    <div class="boot-text">稍等一下，就可以开始挑花</div>
-    <div class="boot-text">若长时间未进入，请关闭小工具后重新打开</div>
+  <div class="boot" role="status">
+    <svg aria-hidden="true" width="68" height="74" viewBox="0 0 46 48" fill="none">
+      <path stroke="#607357" stroke-width="1.6" d="M26 13Q23 30 12 45M18 36Q25 29 37 29M20 32 10 21"/>
+      <path fill="#96a886" d="M19 34C13 25 7 29 5 17 18 20 18 26 19 34ZM22 33C27 25 36 23 42 28 34 32 29 35 22 33Z"/>
+      <path fill="#efb4aa" stroke="#a24853" d="M25 9C18-3 36-2 31 10 42 3 46 19 32 16 42 24 26 31 27 18 23 30 10 20 22 15 10 16 14 2 25 9Z"/>
+      <circle cx="27" cy="13" r="3.4" fill="#e5af60"/>
+    </svg>
+    <div class="boot-title">花间小笺</div>
+    <div class="boot-text">正在铺开水彩纸…</div>
+    <div class="boot-text boot-retry">若长时间未进入，请关闭小工具后重新打开</div>
   </div>
 </body>
 </html>

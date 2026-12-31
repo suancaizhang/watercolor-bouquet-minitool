@@ -1,3 +1,3 @@
 export default definePageConfig({
-  navigationBarTitleText: '水彩虚拟花束定制'
+  navigationBarTitleText: '花间小笺'
 })

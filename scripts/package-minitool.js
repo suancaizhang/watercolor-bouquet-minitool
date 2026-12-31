@@ -2,6 +2,8 @@ const fs = require('fs')
 const path = require('path')
 const archiver = require('archiver')
 const { execFileSync } = require('child_process')
+const { createHash } = require('node:crypto')
+const { pipeline } = require('node:stream/promises')
 
 const root = path.resolve(__dirname, '..')
 const dist = path.join(root, 'dist')
@@ -21,18 +23,44 @@ for (const file of files) {
   if (!allowed.has(path.extname(file).toLowerCase())) throw new Error(`Unsupported file type in dist: ${file}`)
 }
 fs.mkdirSync(outDir, { recursive: true })
-const output = fs.createWriteStream(outFile)
-const archive = archiver('zip', { zlib: { level: 9 } })
+const skill = path.join(root, '.codex/minitool-zip-builder')
+function audit(target) {
+  const log = execFileSync(process.execPath, [path.join(skill, 'scripts/audit_artifact.mjs'), target], { encoding: 'utf8' })
+  process.stdout.write(log)
+  return (log.match(/^WARN:/gm) || []).length
+}
 
-output.on('close', () => {
-  if (archive.pointer() > 10 * 1024 * 1024) {
-    fs.unlinkSync(outFile)
-    console.error('ZIP exceeds the 10 MiB limit; oversized output removed.')
-    process.exitCode = 1
-  } else console.log(`${outFile} (${archive.pointer()} bytes)`)
-})
-archive.on('error', error => { throw error })
-archive.pipe(output)
-for (const file of files.sort()) archive.file(path.join(dist, file), { name: file.replace(/\\/g, '/') })
+async function pack() {
+  const stamp = process.pid + '-' + Date.now()
+  const staged = path.join(outDir, '.bouquet-' + stamp + '.zip')
+  const summary = path.join(outDir, '.summary-' + stamp + '.json')
+  const version = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8').match(/version:\s*"([^"]+)"/)
+  let warnings = audit(dist)
+  let uncompressedBytes = 0
+  try {
+    const archive = archiver('zip', { zlib: { level: 9 } })
+    const finish = pipeline(archive, fs.createWriteStream(staged, { flags: 'wx' }))
+    for (const file of files.sort()) {
+      const content = fs.readFileSync(path.join(dist, file))
+      uncompressedBytes += content.length
+      archive.append(content, { name: file.replace(/\\/g, '/'), date: fs.statSync(path.join(dist, file)).mtime })
+    }
+    await Promise.all([finish, archive.finalize()])
+    warnings += audit(staged)
+    const bytes = fs.readFileSync(staged)
+    if (bytes.length !== archive.pointer()) throw new Error('Incomplete ZIP write')
+    const details = {
+      zip: path.relative(root, outFile).replace(/\\/g, '/'),
+      bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
+      files: files.length, uncompressedBytes, skillVersion: version?.[1], auditWarnings: warnings
+    }
+    fs.writeFileSync(summary, JSON.stringify(details, null, 2) + '\n', { flag: 'wx' })
+    fs.renameSync(staged, outFile)
+    fs.renameSync(summary, path.join(outDir, 'packaging-summary.json'))
+    console.log(outFile + ' (' + bytes.length + ' bytes), SHA-256 ' + details.sha256)
+  } finally {
+    for (const file of [summary, staged]) if (fs.existsSync(file)) fs.unlinkSync(file)
+  }
+}
 
-archive.finalize()
+pack().catch(error => { console.error(error); process.exitCode = 1 })

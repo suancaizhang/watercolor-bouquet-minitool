@@ -1,19 +1,73 @@
-import type { FlowerEntry, FlowerSlot } from '../types/bouquet'
+import type { FlowerEntry, FlowerSlot, VaseId } from '../types/bouquet'
 
-export const BOUQUET_SLOTS: FlowerSlot[] = [
-  { x: 0, y: -10, rotate: -20, scale: 1.04, stemLength: 43 },
-  { x: -18, y: 1, rotate: -2, scale: .94, stemLength: 60 },
-  { x: 18, y: 1, rotate: 16, scale: 1.03, stemLength: 40 },
-  { x: -31, y: 12, rotate: -25, scale: 0.88, stemLength: 39 },
-  { x: 31, y: 12, rotate: 22, scale: 0.9, stemLength: 44 },
-  { x: -9, y: 5, rotate: -6, scale: 0.86, stemLength: 43 },
-  { x: 9, y: 5, rotate: 9, scale: 0.83, stemLength: 49 },
-  { x: -39, y: 25, rotate: -34, scale: 0.76, stemLength: 31 },
-  { x: 39, y: 25, rotate: 30, scale: 0.79, stemLength: 35 },
-  { x: -23, y: 20, rotate: -18, scale: 0.74, stemLength: 34 },
-  { x: 23, y: 20, rotate: 20, scale: 0.77, stemLength: 39 },
-  { x: 0, y: 17, rotate: 0, scale: 0.72, stemLength: 36 }
+// Reach is measured upward from the lip. The first three cuts are the
+// original arrangement. Further flowers occupy its gaps, keeping their
+// neighbours on the same side of the bouquet as it grows.
+type Target = [number, number, number]
+const core: Target[] = [[-149, 279, 1.1], [-17, 400, .96], [145, 325, 1.05]]
+const full: Target[] = [
+  ...core, [29, 217, .96], [-248, 182, .72], [240, 231, .86],
+  [-153, 433, .8], [126, 465, .74], [-86, 154, .75],
+  [242, 380, .69], [-268, 324, .63], [139, 133, .66]
 ]
+// Tall sprays describe three loose, unequal arcs with open paper between them.
+const spires: Target[] = [
+  [-163, 298, .86], [-39, 437, .96], [156, 351, .86],
+  [-224, 224, .72], [75, 307, .75], [-81, 248, .68],
+  [252, 299, .61], [9, 395, .81], [-207, 380, .69],
+  [187, 224, .57], [-10, 185, .54], [-113, 336, .6]
+]
+// A later wispy stem can rise behind the existing flowers without pushing
+// a focal bloom out of the crown. Positions correspond to the same slots.
+const fill: Target[] = [
+  ...core, [89, 432, .86], [-245, 230, .83], [245, 271, .86],
+  [-138, 425, .91], [183, 406, .76], [-84, 244, .77],
+  [282, 355, .71], [-269, 361, .78], [139, 202, .68]
+]
+const one: Target[] = [[-15, 330, 1.14]]
+const two: Target[] = [[-93, 286, 1.08], [86, 360, 1]]
+
+export function placement(index: number, count: number, vessel: VaseId = 'pinkRound', shape: 'main' | 'fill' | 'line' = 'main'): FlowerSlot {
+  const targets = count === 1 ? one : count === 2 ? two : shape === 'line' ? spires : shape === 'fill' ? fill : full
+  let [x, reach, scale] = targets[index] || full[index] || full[0]
+  const fullness = Math.max(0, Math.min(1, (count - 3) / 6))
+  if (index < 3) {
+    scale *= 1 - fullness * (shape === 'line' ? .22 : .14)
+    reach += [29, 33, 2][index] * fullness
+    x += [0, -19, 1][index] * fullness
+  }
+  // Low and spreading for a bowl; narrower and rising for a bud vase.
+  if (vessel === 'blueBowl') {
+    x *= 1.12
+    reach = reach * .71 + 5
+    if (index === 1) x += 32
+  } else if (vessel === 'tallSlender') {
+    x *= .88
+    reach *= 1.09
+  } else if (vessel === 'none') {
+    x *= .91
+    reach *= .93
+  } else if (vessel === 'glassFlared') {
+    x *= 1.08
+    reach *= .95
+  } else if (vessel === 'glassJar') {
+    x = x * .98 + 9
+    reach *= .94
+  } else if (vessel === 'glassWaist') {
+    x += index === 1 ? -22 : -6
+    reach += index === 0 ? 19 : 0
+  }
+  const spread = vessel === 'blueBowl' ? .15 : vessel === 'glassFlared' ? .112 : .047
+  const origin = x * spread + [-2, 1, 3, -3, 2, 0][index % 6]
+  const rise = reach + 3
+  return {
+    x: origin / 5, y: .6, scale,
+    rotate: Math.atan2(x - origin, rise) * 180 / Math.PI,
+    stemLength: Math.hypot(x - origin, rise) / scale / 5
+  }
+}
+
+export const BOUQUET_SLOTS: FlowerSlot[] = full.map((_, index) => placement(index, full.length))
 
 export function nextFreeSlot(flowers: Pick<FlowerEntry, 'slotIndex'>[]) {
   const used = new Set(flowers.map(item => item.slotIndex))
@@ -21,17 +75,6 @@ export function nextFreeSlot(flowers: Pick<FlowerEntry, 'slotIndex'>[]) {
 }
 
 export function slotFor(index: number, count = 3) {
-  const slot = BOUQUET_SLOTS[index] || BOUQUET_SLOTS[BOUQUET_SLOTS.length - 1]
-  // All stems start inside the neck; rotation spreads the flower heads.
-  const density = Math.min(1, Math.max(0, (count - 3) / 9))
-  const pairAngles = [-16, 14]
-  const angle = count === 2 ? pairAngles[index] ?? slot.rotate : slot.rotate
-  return {
-    ...slot,
-    x: slot.x * .065,
-    y: .6,
-    rotate: (count === 1 ? -3 : angle) * (1.25 + density * .12),
-    scale: slot.scale * (1 - density * .14),
-    stemLength: slot.stemLength + density * (index < 5 ? 12 : 3)
-  }
+  return placement(index, count)
 }
+

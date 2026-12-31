@@ -1,10 +1,8 @@
 html { font-size: 5.333333vw; }
-page, body {
+html, body, #app, .taro_page { height: 100%; }
+page, body, .taro_page {
   margin: 0;
-  background: #fff8fb;
+  background: #fbf7f0;
   -webkit-tap-highlight-color: transparent;
 }
 
-.taro_page {
-  background: #fff8fb;
-}

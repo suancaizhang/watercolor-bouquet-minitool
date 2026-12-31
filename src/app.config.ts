@@ -1,9 +1,9 @@
 export default defineAppConfig({
   pages: ['pages/index/index'],
   window: {
-    navigationBarTitleText: '水彩虚拟花束定制',
-    navigationBarBackgroundColor: '#fff8fb',
+    navigationBarTitleText: '花间小笺',
+    navigationBarBackgroundColor: '#fff9f3',
     navigationBarTextStyle: 'black',
-    backgroundColor: '#fff8fb'
+    backgroundColor: '#fff9f3'
   }
 })

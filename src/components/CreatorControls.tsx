@@ -1,119 +1,197 @@
-import { Button, Input, Text, Textarea, View } from '@tarojs/components'
-import { useState } from 'react'
-import { FLOWER_OPTIONS, GREEN_OPTIONS, MAX_BLESSING_LENGTH, MAX_NAME_LENGTH, MOOD_OPTIONS, VASE_OPTIONS } from '../config/bouquetAssets'
-import type { FlowerId, GreenId, MoodId, PageMode, VaseId } from '../types/bouquet'
+import { useEffect, useRef, useState } from 'react'
+import { FLOWER_OPTIONS, GREEN_OPTIONS, MAX_CREATOR_FLOWERS, MAX_NAME_LENGTH, MOOD_OPTIONS, VASE_OPTIONS, flowerName } from '../config/bouquetAssets'
+import type { FlowerId, GreenId, MoodId, VaseId } from '../types/bouquet'
 import { FlowerArt, GreenArt, VaseArt } from './WatercolorArt'
+import { Icon } from './Icon'
+import paper from '../assets/paper.jpg'
 
 interface Props {
-  mode: Exclude<PageMode, 'view'>
+  contributor: boolean
+  recipient?: string
   selectedFlowers: FlowerId[]
-  maxFlowers: number
   vaseId: VaseId
   greenId: GreenId
   moodId: MoodId
   name: string
-  blessing: string
+  message: string
   busy: boolean
+  error?: string
   onToggleFlower: (id: FlowerId) => void
   onVase: (id: VaseId) => void
   onGreen: (id: GreenId) => void
   onMood: (id: MoodId) => void
   onName: (value: string) => void
-  onBlessing: (value: string) => void
+  onWrite: () => void
+  onSelection: () => void
   onSubmit: () => void
+  onCancel: () => void
+}
+
+const tabs = [
+  ['flower', '花材'], ['vase', '花瓶'], ['leaf', '配叶'], ['mood', '氛围']
+] as const
+const groups = [['focal', '主花'], ['filler', '配花'], ['line', '线条']] as const
+const first: FlowerId[] = ['peony', 'daisy', 'ranunculus', 'rosePink', 'tulip', 'sunflower', 'hydrangea', 'lily']
+const blooms = [...first.map(id => FLOWER_OPTIONS.find(item => item.id === id)!), ...FLOWER_OPTIONS.filter(item => !first.includes(item.id))]
+const vases = [...VASE_OPTIONS.slice(4), ...VASE_OPTIONS.slice(0, 4)]
+const greens = GREEN_OPTIONS.filter(item => item.id !== 'none')
+
+function Mark() {
+  return <span className='asset-tile__check'><Icon name='check' size={12} /></span>
 }
 
 export default function CreatorControls(props: Props) {
-  const [nameFocused, setNameFocused] = useState(false)
-  const [section, setSection] = useState<'flowers' | 'vase' | 'greens' | 'mood'>('flowers')
-  const [flowerGroup, setFlowerGroup] = useState<'focal' | 'filler' | 'line'>('focal')
-  const creator = props.mode === 'creator'
-  const groups = [{ id: 'focal', name: '主花' }, { id: 'filler', name: '配花' }, { id: 'line', name: '线条' }] as const
-  const visibleFlowers = FLOWER_OPTIONS.filter(option => option.group === flowerGroup)
-  const vase = VASE_OPTIONS.find(option => option.id === props.vaseId)
-  const green = GREEN_OPTIONS.find(option => option.id === props.greenId)
-  return (
-    <View className='controls'>
-      <View className='controls__heading'><Text className='controls__strong'>搭配你的花束</Text><Text className='selection-count'>已选 {props.selectedFlowers.length} / {props.maxFlowers}</Text></View>
-      <Text className='controls__intro'>{creator ? '最多选 3 枝，点已选花材可移除。' : '挑一枝花，留下想说的话。'}</Text>
-      {creator && <View className='material-tabs' aria-label='搭配分类'>
-        {([{ id: 'flowers', name: '花材' }, { id: 'vase', name: '花瓶' }, { id: 'greens', name: '配叶' }, { id: 'mood', name: '氛围' }] as const).map(item => <Button key={item.id} aria-pressed={section === item.id} aria-controls='material-panel' className={`material-tab ${section === item.id ? 'is-active' : ''}`} onClick={() => setSection(item.id)}>{item.name}</Button>)}
-      </View>}
-      <View id='material-panel' key={creator ? section : 'flowers'} className='material-panel'>
-      {(!creator || section === 'flowers') && <View>
-      <View className='flower-filters'>
-        {groups.map(group => <Button key={group.id} aria-label={`${group.name}${flowerGroup === group.id ? '，当前分类' : ''}`} aria-pressed={flowerGroup === group.id} className={`flower-filter ${flowerGroup === group.id ? 'is-active' : ''}`} onClick={() => setFlowerGroup(group.id)}>{group.name}<Text className='flower-filter__count'>{FLOWER_OPTIONS.filter(option => option.group === group.id).length}</Text></Button>)}
-      </View>
-
-      <View className='flower-selection' aria-live='polite'>
-
-        <View className='flower-selection__items'>{props.selectedFlowers.map(id => <Button key={id} className='selected-flower' aria-label={`移除${FLOWER_OPTIONS.find(option => option.id === id)?.name}`} onClick={() => props.onToggleFlower(id)}>{FLOWER_OPTIONS.find(option => option.id === id)?.name}<Text className='selected-flower__remove'>×</Text></Button>)}</View>
-      </View>
-      <View className='flower-grid'>
-        {visibleFlowers.map(option => {
-          const selected = props.selectedFlowers.includes(option.id)
-          return (
-            <Button aria-label={`${option.name}${selected ? '，已选中' : ''}${option.hint ? `，${option.hint}` : ''}`} aria-pressed={selected} key={option.id} className={`asset-tile ${selected ? 'is-selected' : ''}`} onClick={() => props.onToggleFlower(option.id)}>
-              <FlowerArt id={option.id} className='asset-tile__art' />
-              <Text className='asset-tile__label'>{option.name}</Text>
-              {selected && <Text className='asset-tile__check'>✓</Text>}
-            </Button>
-          )
+  const [tab, setTab] = useState<typeof tabs[number][0]>('flower')
+  const [group, setGroup] = useState<typeof groups[number][0]>('focal')
+  const [page, setPage] = useState(0)
+  const [wide, setWide] = useState(window.innerWidth >= 960)
+  const swipe = useRef<{ x: number; y: number }>()
+  const catalog = useRef<HTMLDivElement>(null)
+  const name = useRef<HTMLInputElement>(null)
+  const { contributor, selectedFlowers, vaseId, greenId, moodId, message } = props
+  const active = tab === 'vase' ? vases.find(item => item.id === vaseId) : greens.find(item => item.id === greenId)
+  useEffect(() => {
+    const onResize = () => {
+      const desktop = window.innerWidth >= 960
+      setWide(desktop)
+      if (desktop) setPage(0)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  useEffect(() => {
+    if (props.error && selectedFlowers.length && !props.name.trim()) name.current?.focus()
+  }, [props.error])
+  const options = blooms.filter(option => option.group === group)
+  const count = wide ? 15 : 8
+  const pages = Math.ceil(options.length / count)
+  const paged = tab === 'flower' && pages > 1
+  useEffect(() => {
+    const grid = catalog.current
+    if (!grid || !paged) return
+    // Some browsers start a fling even with no horizontal scroll range.
+    // Stop only horizontal drags, otherwise they swallow the next tap.
+    const move = (event: TouchEvent) => {
+      if (!swipe.current || !event.cancelable || event.touches.length !== 1) return
+      const dx = Math.abs(event.touches[0].clientX - swipe.current.x)
+      const dy = Math.abs(event.touches[0].clientY - swipe.current.y)
+      if (dx > 8 && dx > dy * 1.5) event.preventDefault()
+    }
+    grid.addEventListener('touchmove', move, { passive: false })
+    return () => {
+      grid.removeEventListener('touchmove', move)
+      swipe.current = undefined
+    }
+  }, [paged, group, page])
+  const selected = selectedFlowers.map(id => flowerName(id))
+  const title = contributor ? '添一枝花' : '搭配花束'
+  const countText = selected.length + '/' + (contributor ? 1 : MAX_CREATOR_FLOWERS)
+  return <section className='controls' aria-label={title}>
+    <div className='controls__heading'>
+      <h2>{title}</h2>
+      <span className='selection-count' aria-live='polite'>{contributor ? props.recipient : `已选 ${selected.length} / ${MAX_CREATOR_FLOWERS} 枝`}</span>
+    </div>
+    {!contributor && <nav className='material-tabs' aria-label='搭配分类'>
+      {tabs.map(([id, label]) => <button key={id} aria-pressed={tab === id} aria-controls='material-panel'
+        className={`material-tab ${tab === id ? 'is-active' : ''}`} onClick={() => setTab(id)}>
+        <Icon name={id} size={21} />{label}
+      </button>)}
+    </nav>}
+    <div id='material-panel' className='material-panel' key={tab}>
+      {tab === 'flower' ? <div className='flower-filters'>
+        {groups.map(([id, label]) => <button key={id} className={`flower-filter ${group === id ? 'is-active' : ''}`}
+          aria-pressed={group === id} onClick={() => { setGroup(id); setPage(0) }}><span>{label}</span></button>)}
+        {!wide && <button className='mobile-count' aria-label={`已选 ${countText} 枝，查看选花`} aria-haspopup='dialog' onClick={props.onSelection}>
+          {!!selectedFlowers.length && <span className='selection-flowers' aria-hidden='true'>
+            {selectedFlowers.map(id => <FlowerArt id={id} key={id} />)}
+          </span>}
+          <span aria-live='polite'>{contributor ? (selected[0] || '选一枝') : selected.length ? countText : '已选 0/3'}</span><Icon name='down' size={13}/>
+        </button>}
+        {paged && <div className='pager'>
+          <button aria-label='上一页花材' onClick={() => setPage((page + pages - 1) % pages)}><Icon name='left' size={16} /></button>
+          <span aria-live='polite'>{page + 1} / {pages}</span>
+          <button aria-label='下一页花材' onClick={() => setPage((page + 1) % pages)}><Icon name='right' size={16} /></button>
+        </div>}
+      </div> : <div className='option-heading'>
+        <span>{tab === 'mood' ? '挑一张花笺底色' : active ? active.name : tab === 'vase' ? '丝带手绑' : '无配叶'}</span>
+        {tab === 'vase' && <button className='no-material' aria-pressed={vaseId === 'none'} onClick={() => props.onVase('none')}>不用花瓶</button>}
+        {tab === 'leaf' && <button className='no-material' aria-pressed={greenId === 'none'} onClick={() => props.onGreen('none')}>无配叶</button>}
+      </div>}
+      <div ref={catalog} className={`catalog catalog--${tab}${tab === 'flower' ? ' catalog--' + group : ''}`} key={group + page}
+        onTouchStart={e => {
+          const touch = e.touches[0]
+          swipe.current = touch && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : undefined
+        }}
+        onTouchCancel={() => { swipe.current = undefined }}
+        onTouchEnd={e => {
+          if (paged && swipe.current && e.changedTouches[0]) {
+            const dx = e.changedTouches[0].clientX - swipe.current.x
+            const dy = e.changedTouches[0].clientY - swipe.current.y
+            if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.5) setPage(Math.min(pages - 1, Math.max(0, page + (dx > 0 ? -1 : 1))))
+          }
+          swipe.current = undefined
+        }}>
+        {tab === 'flower' && options.slice(page * count, (page + 1) * count).map(item => {
+          const chosen = selectedFlowers.includes(item.id)
+          return <button key={item.id} className={`asset-tile ${chosen ? 'is-selected' : ''}`} aria-label={item.name}
+            aria-pressed={chosen} onClick={() => props.onToggleFlower(item.id)}>
+            <FlowerArt id={item.id} className='asset-tile__art' />
+            <span className='option-caption'>{item.name}</span>
+            {chosen && <Mark/>}
+          </button>
         })}
-      </View>
-      </View>}
-      {creator && section === 'vase' && (
-        <View>
-          <View className='option-row'>
-            <Text className='option-row__label'>花瓶</Text>
-            <View className='flower-selection' aria-live='polite'>
-              <Text className='flower-selection__label'>{vase ? '已选花瓶 · 再点一次或点标签移除' : '未选花瓶 · 花束也可以自由盛开'}</Text>
-              {vase && <Button className='selected-flower' aria-label={`移除${vase.name}`} onClick={() => props.onVase(vase.id)}>{vase.name}<Text className='selected-flower__remove'>×</Text></Button>}
-            </View>
-            <View className='option-row__items option-row__items--catalog'>
-              {VASE_OPTIONS.map(option => <Button aria-label={`${option.name}${props.vaseId === option.id ? '，已选中' : ''}`} aria-pressed={props.vaseId === option.id} key={option.id} className={`asset-tile asset-tile--small ${props.vaseId === option.id ? 'is-selected' : ''}`} onClick={() => props.onVase(option.id)}><VaseArt id={option.id} className='asset-tile__art asset-tile__art--vase' /><Text className='option-caption'>{option.name}</Text>{props.vaseId === option.id && <Text className='asset-tile__check'>✓</Text>}</Button>)}
-            </View>
-          </View>
-          {vase?.hint && <Text className='option-hint'>{vase.name} · {vase.hint}</Text>}
-        </View>
-      )}
-      {creator && section === 'greens' && (
-        <View>
-          <View className='option-row'>
-            <Text className='option-row__label'>配叶</Text>
-            <View className='flower-selection' aria-live='polite'>
-              <Text className='flower-selection__label'>{props.greenId === 'none' ? '未选配叶 · 保留花朵本来的样子' : '已选配叶 · 再点一次或点标签移除'}</Text>
-              {green && props.greenId !== 'none' && <Button className='selected-flower' aria-label={`移除${green.name}`} onClick={() => props.onGreen(green.id)}>{green.name}<Text className='selected-flower__remove'>×</Text></Button>}
-            </View>
-            <View className='option-row__items option-row__items--catalog'>
-              {GREEN_OPTIONS.map(option => <Button aria-label={`${option.name}${props.greenId === option.id ? '，已选中' : ''}`} aria-pressed={props.greenId === option.id} key={option.id} className={`asset-tile asset-tile--small ${props.greenId === option.id ? 'is-selected' : ''}`} onClick={() => props.onGreen(option.id)}>{option.id === 'none' ? <Text className='asset-tile__none'>-</Text> : <GreenArt id={option.id} className='asset-tile__art' />}<Text className='option-caption'>{option.name}</Text>{props.greenId === option.id && <Text className='asset-tile__check'>✓</Text>}</Button>)}
-            </View>
-          </View>
-          {green?.hint && <Text className='option-hint'>{green.name} · {green.hint}</Text>}
-        </View>
-      )}
-      {creator && section === 'mood' && (
-        <View>
-          <View className='option-row'>
-            <Text className='option-row__label'>氛围 · {MOOD_OPTIONS.find(option => option.id === props.moodId)?.name}</Text>
-            <View className='option-row__items'>
-              {MOOD_OPTIONS.map(option => <Button aria-label={option.name} aria-pressed={props.moodId === option.id} key={option.id} className={`mood-dot ${props.moodId === option.id ? 'is-selected' : ''}`} onClick={() => props.onMood(option.id)}><View className='mood-dot__fill' style={{ background: option.swatch }} /></Button>)}
-            </View>
-          </View>
-        </View>
-      )}
-      </View>
-      <Text className='material-scroll-hint'>上下滑动选项 · 切换分类保留当前搭配</Text>
-      <View className='field-head name-field-head'><Text className='field-label'>{creator ? '为这束花署名' : '你的名字'}</Text><Text className='name-field-count'>{Array.from(props.name).length} / {MAX_NAME_LENGTH}</Text></View>
-      <Input className={`text-input ${nameFocused ? 'is-focused' : ''}`} aria-label={creator ? '为这束花署名' : '你的名字'} type='text' confirmType='done' value={props.name} maxlength={MAX_NAME_LENGTH} placeholder='输入好友认识你的名字' onFocus={() => setNameFocused(true)} onBlur={() => setNameFocused(false)} onInput={event => props.onName(event.detail.value)} />
-      {!creator && (
-        <View>
-          <View className='field-head'><Text className='field-label'>写一句祝福</Text><Text className='field-count'>{Array.from(props.blessing).length}/{MAX_BLESSING_LENGTH}</Text></View>
-          <Textarea className='text-area' value={props.blessing} maxlength={MAX_BLESSING_LENGTH} placeholder='比如：愿你被温柔的事包围' onInput={event => props.onBlessing(event.detail.value)} />
-        </View>
-      )}
-      <Button disabled={props.busy} className={`primary-button ${props.busy ? 'is-busy' : ''}`} onClick={props.onSubmit}>{props.busy ? '正在收好你的心意…' : creator ? '制作我的花束 →' : '把我的花插进去'}</Button>
-      <Text className='controls__footnote'>把日常的小小心意，装进一束花里。</Text>
-    </View>
-  )
+        {tab === 'vase' && vases.map(item =>
+          <button key={item.id} className={`asset-tile ${vaseId === item.id ? 'is-selected' : ''}`} aria-pressed={vaseId === item.id}
+            onClick={() => props.onVase(vaseId === item.id ? 'none' : item.id)}>
+            <VaseArt id={item.id} className='asset-tile__art' />
+            <span className='option-caption'>{item.name}</span>
+            {vaseId === item.id && <Mark/>}
+          </button>)}
+        {tab === 'leaf' && greens.map(item =>
+          <button key={item.id} className={`asset-tile ${greenId === item.id ? 'is-selected' : ''}`} aria-pressed={greenId === item.id}
+            onClick={() => props.onGreen(greenId === item.id ? 'none' : item.id)}>
+            <GreenArt id={item.id} className='asset-tile__art' />
+            <span className='option-caption'>{item.name}</span>
+            {greenId === item.id && <Mark/>}
+          </button>)}
+        {tab === 'mood' && MOOD_OPTIONS.map(mood =>
+          <button key={mood.id} aria-pressed={moodId === mood.id} className={`asset-tile mood ${moodId === mood.id ? 'is-selected' : ''}`} onClick={() => props.onMood(mood.id)}>
+            <span className={'swatch swatch--' + mood.id} style={{ background: `radial-gradient(ellipse at 30% 32%, ${mood.top}, ${mood.bottom} 70%, ${mood.swatch} 114%)` }}>
+              <span style={{ backgroundImage: `url("${paper}")` }} />
+            </span>
+            <span className='option-caption'>{mood.name}</span>
+            {moodId === mood.id && <Mark/>}
+          </button>)}
+      </div>
+      {wide && active?.hint && tab !== 'flower' && tab !== 'mood' && <p className='option-hint'>{active.hint}</p>}
+    </div>
+    <div className='flower-selection__items' aria-label='已选花材' aria-live='polite'>
+      {selectedFlowers.map((id, i) => <button className='selected-flower' key={id} aria-label={`移除${selected[i]}`} onClick={() => props.onToggleFlower(id)}>
+        <span><FlowerArt id={id}/>{selected[i]}<Icon name='close' size={12}/></span>
+      </button>)}
+      {!selected.length && <span>挑选一枝喜欢的花</span>}
+    </div>
+    <div className='controls__footer'>
+      <div className='fields'>
+        <label className='signature'>
+          <Icon name='edit' size={17} />
+          <input ref={name} aria-label={contributor ? '你的名字' : '为这束花署名'} aria-invalid={!!props.error && !!selected.length}
+            placeholder={contributor ? '你的名字' : '为这束花署名'} value={props.name} maxLength={MAX_NAME_LENGTH * 2}
+            onChange={e => props.onName((e.nativeEvent as InputEvent).isComposing ? e.target.value : Array.from(e.target.value).slice(0, MAX_NAME_LENGTH).join(''))}
+            onCompositionEnd={e => props.onName(Array.from(e.currentTarget.value).slice(0, MAX_NAME_LENGTH).join(''))}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) name.current?.blur() }} />
+        </label>
+        <button className={`write ${message ? 'written' : ''}`} onClick={props.onWrite}>
+          <Icon name={message ? 'check' : 'mail'} size={18}/>{message ? '改祝福' : '写祝福'}
+        </button>
+      </div>
+      {props.error && <div className='inline-error' role='alert'>{props.error}</div>}
+      <div className='submit-line'>
+        {contributor && <button className='secondary-button' disabled={props.busy} onClick={props.onCancel}>返回</button>}
+        <button className='primary-button' disabled={props.busy} onClick={props.onSubmit}>
+          <span className='action-label'>{props.busy ? '正在制作…' : contributor ? '添入花束' : '制作我的花束'}</span><Icon name='arrow' size={19} />
+        </button>
+      </div>
+    </div>
+  </section>
 }
